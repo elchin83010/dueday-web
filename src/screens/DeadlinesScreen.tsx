@@ -30,6 +30,7 @@ interface DeadlinesScreenProps {
   onAddQuickLink: (title: string, url: string) => Promise<void>;
   onUpdateQuickLink: (link: QuickLink) => Promise<void>;
   onDeleteQuickLink: (id: number) => Promise<void>;
+  onCheckGmail?: () => void;
   onImportFromEmail?: () => void;
   onUploadSyllabus?: () => void;
   onShowMessage: (text: string) => void;
@@ -46,6 +47,7 @@ export function DeadlinesScreen({
   onAddQuickLink,
   onUpdateQuickLink,
   onDeleteQuickLink,
+  onCheckGmail,
   onImportFromEmail,
   onUploadSyllabus,
   onShowMessage,
@@ -101,30 +103,44 @@ export function DeadlinesScreen({
         onInvalidUrl={() => onShowMessage(t('error_invalid_link'))}
       />
 
-      {/* Quick import actions: From email + Upload syllabus */}
-      {(onImportFromEmail || onUploadSyllabus) && !showArchive && (
-        <div className="row">
-          {onImportFromEmail && (
+      {/* Quick import actions: Check Gmail + From email + Upload syllabus */}
+      {(onCheckGmail || onImportFromEmail || onUploadSyllabus) && !showArchive && (
+        <div className="col" style={{ gap: 8 }}>
+          {onCheckGmail && (
             <button
               type="button"
-              className="btn btn--tonal"
-              style={{ flex: 1 }}
-              onClick={onImportFromEmail}
+              className="btn btn--primary btn--full"
+              onClick={onCheckGmail}
             >
               <Icon name="mail" size={18} />
-              <span>{t('btn_from_email')}</span>
+              <span>{t('btn_check_gmail')}</span>
             </button>
           )}
-          {onUploadSyllabus && (
-            <button
-              type="button"
-              className="btn btn--outlined"
-              style={{ flex: 1 }}
-              onClick={onUploadSyllabus}
-            >
-              <Icon name="upload_file" size={18} />
-              <span>{t('btn_upload_syllabus')}</span>
-            </button>
+          {(onImportFromEmail || onUploadSyllabus) && (
+            <div className="row">
+              {onImportFromEmail && (
+                <button
+                  type="button"
+                  className="btn btn--tonal"
+                  style={{ flex: 1 }}
+                  onClick={onImportFromEmail}
+                >
+                  <Icon name="edit_note" size={18} />
+                  <span>{t('btn_from_email')}</span>
+                </button>
+              )}
+              {onUploadSyllabus && (
+                <button
+                  type="button"
+                  className="btn btn--outlined"
+                  style={{ flex: 1 }}
+                  onClick={onUploadSyllabus}
+                >
+                  <Icon name="upload_file" size={18} />
+                  <span>{t('btn_upload_syllabus')}</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

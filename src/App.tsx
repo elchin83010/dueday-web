@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddEditStudySubjectDialog } from './components/AddEditStudySubjectDialog';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { EmailImportDialog } from './components/EmailImportDialog';
+import { GmailCheckDialog } from './components/GmailCheckDialog';
 import { Icon } from './components/Icons';
 import { IosInstallBanner } from './components/IosInstallBanner';
 import { ScheduleReviewDialog } from './components/ScheduleReviewDialog';
@@ -90,6 +91,7 @@ function DueDayApp() {
     Omit<ScheduleItem, 'id'>
   > | null>(null);
   const [showEmailImportDialog, setShowEmailImportDialog] = useState(false);
+  const [showGmailCheckDialog, setShowGmailCheckDialog] = useState(false);
 
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
   const [isOffline, setIsOffline] = useState(() =>
@@ -700,6 +702,10 @@ function DueDayApp() {
                 onAddQuickLink={handleAddQuickLink}
                 onUpdateQuickLink={handleUpdateQuickLink}
                 onDeleteQuickLink={handleDeleteQuickLink}
+                onCheckGmail={() => {
+                  if (!ensureGeminiKeysOrWarn()) return;
+                  setShowGmailCheckDialog(true);
+                }}
                 onImportFromEmail={() => setShowEmailImportDialog(true)}
                 onUploadSyllabus={handleTriggerSyllabusPicker}
                 onShowMessage={(msg) => showSnackbar(msg)}
@@ -905,6 +911,17 @@ function DueDayApp() {
             setRecognizedSchedule(null);
             showSnackbar(t('snackbar_classes_added', confirmed.length));
           }}
+        />
+      )}
+
+      {/* Gmail read-only check & review modal */}
+      {showGmailCheckDialog && (
+        <GmailCheckDialog
+          existingDeadlines={deadlines}
+          formatGeminiError={(err) => formatGeminiError(err, 'email')}
+          onSaveDeadlines={handleSaveEmailDeadlines}
+          onDismiss={() => setShowGmailCheckDialog(false)}
+          onShowMessage={(msg) => showSnackbar(msg)}
         />
       )}
 

@@ -1,0 +1,527 @@
+import { useMemo, useState } from 'react';
+import { useI18n } from '../i18n/I18nContext';
+import type { Deadline, PriorityLevel } from '../types/models';
+import {
+  buildSourceKey,
+  formatUtcDdMmYyyy,
+  formatUtcIsoDate,
+  isHighPriority,
+  parseUtcDateString,
+  resolveEmailDeadlineDate,
+} from '../utils/dateAndPriority';
+import { analyzeEmailBatch } from '../utils/geminiClient';
+import {
+  clearGmailMemoryToken,
+  fetchUnreadGmailCandidates,
+  GmailError,
+  hasValidGmailMemoryToken,
+  requestGmailAccessToken,
+} from '../utils/gmailClient';
+import { getGeminiApiKeys, markFirstGeminiWarningSeen } from '../utils/settingsStorage';
+import { normalizeSubjectName } from '../utils/studyCalculations';
+import { Icon } from './Icons';
+
+interface EditableGmailDeadline {
+  id: number;
+  included: boolean;
+  goal: string;
+  whatToSubmit: string;
+  isoDate: string;
+  dateMillis: number;
+  time: string;
+  priority: PriorityLevel;
+  sourceEmailId: string;
+}
+
+type CheckPhase = 'CONFIRM' | 'AUTHORIZING' | 'FETCHING' | 'ANALYZING' | 'REVIEW' | 'ERROR';
+
+interface GmailCheckDialogProps {
+  existingDeadlines: Deadline[];
+  formatGeminiError: (err: unknown) => string;
+  onSaveDeadlines: (items: Array<Omit<Deadline, 'id'>>) => Promise<{
+    added: number;
+    skippedDuplicates: number;
+  }>;
+  onDismiss: () => void;
+  onShowMessage: (text: string) => void;
+}
+
+export function GmailCheckDialog({
+  existingDeadlines,
+  formatGeminiError,
+  onSaveDeadlines,
+  onDismiss,
+  onShowMessage,
+}: GmailCheckDialogProps) {
+  const { t } = useI18n();
+  const [phase, setPhase] = useState<CheckPhase>('CONFIRM');
+  const [errorText, setErrorText] = useState<string>('');
+  const [stats, setStats] = useState({ unreadChecked: 0, candidatesFound: 0 });
+  const [reviewItems, setReviewItems] = useState<EditableGmailDeadline[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const existingKeys = useMemo(() => {
+    const sourceKeys = new Set<string>();
+    const emailIds = new Set<string>();
+    const goalMillisPairs = new Set<string>();
+    for (const d of existingDeadlines) {
+      sourceKeys.add(buildSourceKey(d.goal, d.date));
+      if (d.sourceKey.trim()) sourceKeys.add(d.sourceKey.trim());
+      if (d.sourceEmailId.trim()) emailIds.add(d.sourceEmailId.trim());
+      if (d.dateMillis > 0) {
+        goalMillisPairs.add(`${normalizeSubjectName(d.goal)}|${d.dateMillis}`);
+      }
+    }
+    return { sourceKeys, emailIds, goalMillisPairs };
+  }, [existingDeadlines]);
+
+  const checkItemDuplicate = (item: EditableGmailDeadline): boolean => {
+    if (item.sourceEmailId.trim() && existingKeys.emailIds.has(item.sourceEmailId.trim())) {
+      return true;
+    }
+    const datePart = item.dateMillis > 0 ? formatUtcDdMmYyyy(item.dateMillis) : '';
+    const fullDate = datePart && item.time.trim() ? `${datePart}, ${item.time.trim()}` : datePart;
+    const key = buildSourceKey(item.goal, fullDate);
+    if (existingKeys.sourceKeys.has(key)) return true;
+    if (item.dateMillis > 0) {
+      const pair = `${normalizeSubjectName(item.goal)}|${item.dateMillis}`;
+      if (existingKeys.goalMillisPairs.has(pair)) return true;
+    }
+    return false;
+  };
+
+  const formatGmailError = (err: unknown): string => {
+    if (err instanceof GmailError) {
+      switch (err.code) {
+        case 'GIS_LOAD_FAILED':
+          return t('gmail_error_gis_load');
+        case 'AUTH_CANCELLED':
+          return t('gmail_error_auth_cancelled');
+        case 'AUTH_FAILED':
+          return t('gmail_error_auth_failed', err.detail ?? '');
+        case 'API_ERROR':
+          return t('gmail_error_api', err.httpStatus ?? 0, err.detail ?? '');
+        case 'NETWORK':
+          return t('gmail_error_network');
+      }
+    }
+    return formatGeminiError(err);
+  };
+
+  const runGmailCheck = async (forceAccountSelect = false) => {
+    const geminiKeys = getGeminiApiKeys();
+    if (!geminiKeys.trim()) {
+      setErrorText(t('snackbar_gemini_keys_missing'));
+      setPhase('ERROR');
+      return;
+    }
+
+    markFirstGeminiWarningSeen();
+    setErrorText('');
+    setPhase('AUTHORIZING');
+
+    try {
+      const accessToken = await requestGmailAccessToken(forceAccountSelect);
+
+      setPhase('FETCHING');
+      const { totalUnreadChecked, candidates } = await fetchUnreadGmailCandidates(accessToken, {
+        noSubject: t('mail_no_subject'),
+        unknownSender: t('mail_unknown_sender'),
+      });
+
+      setStats({ unreadChecked: totalUnreadChecked, candidatesFound: candidates.length });
+
+      if (candidates.length === 0) {
+        setReviewItems([]);
+        setPhase('REVIEW');
+        return;
+      }
+
+      setPhase('ANALYZING');
+      const parsedList = await analyzeEmailBatch(candidates, geminiKeys);
+
+      const seenInBatchKeys = new Set<string>();
+      const seenInBatchEmailIds = new Set<string>();
+      const mapped: EditableGmailDeadline[] = [];
+
+      parsedList.forEach((parsed, idx) => {
+        const candidateIdx = Math.min(
+          candidates.length - 1,
+          Math.max(0, parsed.emailIndex - 1)
+        );
+        const src = candidates[candidateIdx];
+        const goal = parsed.summary.trim() || src.subject;
+        if (!goal) return;
+
+        const deliverable = parsed.deliverable.trim() || t('mail_see_email');
+        const resolved = resolveEmailDeadlineDate(parsed.deadlineDate, parsed.deadlineDisplay);
+        const batchKey = buildSourceKey(goal, resolved.date);
+
+        // Deduplicate within the same Gemini batch
+        if (seenInBatchKeys.has(batchKey)) return;
+        if (src.id && seenInBatchEmailIds.has(`${src.id}|${batchKey}`)) return;
+        seenInBatchKeys.add(batchKey);
+        if (src.id) seenInBatchEmailIds.add(`${src.id}|${batchKey}`);
+
+        const item: EditableGmailDeadline = {
+          id: idx + 1,
+          included: true,
+          goal,
+          whatToSubmit: deliverable,
+          isoDate: resolved.dateMillis > 0 ? formatUtcIsoDate(resolved.dateMillis) : '',
+          dateMillis: resolved.dateMillis,
+          time: resolved.time,
+          priority: parsed.priority,
+          sourceEmailId: src.id,
+        };
+        item.included = !checkItemDuplicate(item);
+        mapped.push(item);
+      });
+
+      setReviewItems(mapped);
+      setPhase('REVIEW');
+    } catch (err) {
+      setErrorText(formatGmailError(err));
+      setPhase('ERROR');
+    }
+  };
+
+  const selectedCount = reviewItems.filter((i) => i.included && i.goal.trim()).length;
+  const isBusy = phase === 'AUTHORIZING' || phase === 'FETCHING' || phase === 'ANALYZING' || isSaving;
+
+  const handleSave = async () => {
+    if (selectedCount === 0 || isSaving) return;
+    setIsSaving(true);
+    try {
+      const toInsert: Array<Omit<Deadline, 'id'>> = reviewItems
+        .filter((item) => item.included && item.goal.trim().length > 0)
+        .map((item) => {
+          const datePart = item.dateMillis > 0 ? formatUtcDdMmYyyy(item.dateMillis) : '';
+          const formattedDate =
+            datePart && item.time.trim() ? `${datePart}, ${item.time.trim()}` : datePart;
+          const cleanGoal = item.goal.trim();
+          return {
+            goal: cleanGoal,
+            whatToSubmit: item.whatToSubmit.trim() || t('mail_see_email'),
+            priority: item.priority,
+            date: formattedDate,
+            dateMillis: item.dateMillis,
+            link: '',
+            isCompleted: false,
+            completedAt: 0,
+            sourceKey: buildSourceKey(cleanGoal, formattedDate),
+            sourceEmailId: item.sourceEmailId,
+            sourceType: 'EMAIL',
+            isUserEdited: false,
+          };
+        });
+
+      const summary = await onSaveDeadlines(toInsert);
+      onDismiss();
+      if (summary.skippedDuplicates > 0) {
+        onShowMessage(
+          t('snackbar_email_deadlines_saved_with_dups', summary.added, summary.skippedDuplicates)
+        );
+      } else {
+        onShowMessage(t('snackbar_email_deadlines_saved', summary.added));
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      onClick={() => {
+        if (!isBusy) onDismiss();
+      }}
+    >
+      <div
+        className="modal-card modal-card--wide"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header">
+          <h2 className="modal-title">
+            <Icon name="mail" size={20} style={{ color: 'var(--accent)' }} />
+            {phase === 'REVIEW'
+              ? t('gmail_review_title', reviewItems.length)
+              : t('gmail_check_title')}
+          </h2>
+          <button
+            type="button"
+            className="icon-btn icon-btn--sm"
+            disabled={isBusy}
+            aria-label={t('btn_close')}
+            onClick={onDismiss}
+          >
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+
+        <div className="modal-body" style={{ gap: 12 }}>
+          {phase === 'CONFIRM' && (
+            <>
+              <p className="text-sm" style={{ margin: 0, whiteSpace: 'pre-line' }}>
+                {t('gmail_privacy_warning_body')}
+              </p>
+              {hasValidGmailMemoryToken() && (
+                <div className="row-between">
+                  <span className="text-xs text-muted">{t('gmail_session_active_hint')}</span>
+                  <button
+                    type="button"
+                    className="btn btn--text btn--sm"
+                    onClick={() => {
+                      clearGmailMemoryToken();
+                      void runGmailCheck(true);
+                    }}
+                  >
+                    {t('gmail_switch_account')}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+
+          {(phase === 'AUTHORIZING' || phase === 'FETCHING' || phase === 'ANALYZING') && (
+            <div className="empty-state" style={{ minHeight: 160 }}>
+              <span
+                className="spinner"
+                style={{ width: 28, height: 28, borderWidth: 3, color: 'var(--accent)' }}
+              />
+              <span className="text-sm" style={{ fontWeight: 600 }}>
+                {phase === 'AUTHORIZING'
+                  ? t('gmail_status_authorizing')
+                  : phase === 'FETCHING'
+                    ? t('gmail_status_fetching')
+                    : t('gmail_status_analyzing')}
+              </span>
+            </div>
+          )}
+
+          {phase === 'ERROR' && (
+            <div className="col" style={{ gap: 10 }}>
+              <div className="status-banner status-banner--error">{errorText}</div>
+            </div>
+          )}
+
+          {phase === 'REVIEW' && (
+            <>
+              <div className="status-banner status-banner--neutral" style={{ fontWeight: 500 }}>
+                {t(
+                  'gmail_review_summary',
+                  stats.unreadChecked,
+                  stats.candidatesFound,
+                  reviewItems.length
+                )}
+              </div>
+              <p className="text-xs text-muted" style={{ margin: 0 }}>
+                {t('gmail_readonly_note')}
+              </p>
+
+              {reviewItems.length === 0 ? (
+                <div className="empty-state" style={{ minHeight: 130 }}>
+                  <Icon name="check" size={38} style={{ color: 'var(--success)' }} />
+                  <span>{t('gmail_review_empty')}</span>
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs text-muted" style={{ margin: 0 }}>
+                    {t('email_review_desc')}
+                  </p>
+                  <div className="col" style={{ gap: 10 }}>
+                    {reviewItems.map((item) => {
+                      const isDup = checkItemDuplicate(item);
+                      const isHigh = isHighPriority(item.priority);
+
+                      return (
+                        <div key={item.id} className="syllabus-subitem">
+                          <div className="row-between">
+                            <div className="row" style={{ gap: 8 }}>
+                              <input
+                                type="checkbox"
+                                className="checkbox"
+                                checked={item.included}
+                                onChange={(e) =>
+                                  setReviewItems((prev) =>
+                                    prev.map((x) =>
+                                      x.id === item.id
+                                        ? { ...x, included: e.target.checked }
+                                        : x
+                                    )
+                                  )
+                                }
+                              />
+                              {isDup && (
+                                <span className="badge badge--secondary">
+                                  {t('syllabus_deadline_duplicate_badge')}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              className="icon-btn icon-btn--sm"
+                              aria-label={t('cd_delete')}
+                              onClick={() =>
+                                setReviewItems((prev) => prev.filter((x) => x.id !== item.id))
+                              }
+                            >
+                              <Icon name="block" size={16} />
+                            </button>
+                          </div>
+
+                          <input
+                            type="text"
+                            className="input"
+                            value={item.goal}
+                            placeholder={t('label_goal_required').replace(' *', '')}
+                            onChange={(e) =>
+                              setReviewItems((prev) =>
+                                prev.map((x) =>
+                                  x.id === item.id ? { ...x, goal: e.target.value } : x
+                                )
+                              )
+                            }
+                          />
+
+                          <input
+                            type="text"
+                            className="input"
+                            value={item.whatToSubmit}
+                            placeholder={t('label_what_to_submit_required').replace(' *', '')}
+                            onChange={(e) =>
+                              setReviewItems((prev) =>
+                                prev.map((x) =>
+                                  x.id === item.id ? { ...x, whatToSubmit: e.target.value } : x
+                                )
+                              )
+                            }
+                          />
+
+                          <div className="row" style={{ flexWrap: 'wrap' }}>
+                            <input
+                              type="date"
+                              className="input"
+                              style={{ flex: 1.2, minWidth: 130 }}
+                              value={item.isoDate}
+                              onChange={(e) => {
+                                const iso = e.target.value;
+                                const ms = iso ? parseUtcDateString(iso) : 0;
+                                setReviewItems((prev) =>
+                                  prev.map((x) =>
+                                    x.id === item.id
+                                      ? { ...x, isoDate: iso, dateMillis: ms }
+                                      : x
+                                  )
+                                );
+                              }}
+                            />
+                            <input
+                              type="time"
+                              className="input"
+                              style={{ flex: 0.85, minWidth: 96 }}
+                              value={item.time}
+                              onChange={(e) =>
+                                setReviewItems((prev) =>
+                                  prev.map((x) =>
+                                    x.id === item.id ? { ...x, time: e.target.value } : x
+                                  )
+                                )
+                              }
+                            />
+                            <button
+                              type="button"
+                              className={`chip ${isHigh ? 'selected-danger' : 'selected'}`}
+                              onClick={() =>
+                                setReviewItems((prev) =>
+                                  prev.map((x) =>
+                                    x.id === item.id
+                                      ? { ...x, priority: isHigh ? 'MEDIUM' : 'HIGH' }
+                                      : x
+                                  )
+                                )
+                              }
+                            >
+                              {t(isHigh ? 'priority_high' : 'priority_medium')}
+                            </button>
+                          </div>
+
+                          {item.dateMillis <= 0 && (
+                            <span className="text-xs text-muted">
+                              {t('date_unannounced')} — {t('email_review_no_date_hint')}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="modal-footer">
+          {phase === 'CONFIRM' && (
+            <>
+              <button type="button" className="btn btn--text" onClick={onDismiss}>
+                {t('btn_cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => void runGmailCheck(false)}
+              >
+                {t('btn_check_gmail')}
+              </button>
+            </>
+          )}
+
+          {phase === 'ERROR' && (
+            <>
+              <button type="button" className="btn btn--text" onClick={onDismiss}>
+                {t('btn_close')}
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => void runGmailCheck(false)}
+              >
+                {t('btn_retry')}
+              </button>
+            </>
+          )}
+
+          {phase === 'REVIEW' && (
+            <>
+              <button
+                type="button"
+                className="btn btn--outlined"
+                disabled={isSaving}
+                onClick={onDismiss}
+              >
+                {t('btn_close')}
+              </button>
+              {reviewItems.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  disabled={selectedCount === 0 || isSaving}
+                  onClick={() => void handleSave()}
+                >
+                  {isSaving ? (
+                    <span className="spinner" />
+                  ) : (
+                    t('btn_save_email_deadlines', selectedCount)
+                  )}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

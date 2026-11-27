@@ -16,6 +16,13 @@ export interface ParsedEmailDeadline {
   priority: PriorityLevel;
 }
 
+export interface EmailCandidateInput {
+  id: string;
+  subject: string;
+  sender: string;
+  body: string;
+}
+
 export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const MAX_GEMINI_FILE_BYTES = 18 * 1024 * 1024;
 
@@ -84,6 +91,48 @@ export function fileToBase64(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error ?? new Error('Failed to read file'));
     reader.readAsDataURL(file);
   });
+}
+
+export function buildEmailBatchPrompt(
+  candidates: EmailCandidateInput[],
+  todayStr: string = getTodayIso()
+): string {
+  const emailsBlock = candidates
+    .map(
+      (c, index) => `--- EMAIL #${index + 1} ---
+Subject: ${c.subject.trim() || '(No subject)'}
+Sender: ${c.sender.trim() || '(Unknown sender)'}
+Body:
+${c.body}`
+    )
+    .join('\n\n');
+
+  return `You are a personal university student assistant. Today's date: ${todayStr}.
+Below are ${candidates.length} emails. Find deadlines, assignments, exam/quiz/lab dates, or important submissions among them.
+Emails may be forwarded from Outlook/LMS, so look for the real sender and core task in the email body.
+If two emails are duplicates of the same event (e.g., with FW: or RE:), include it only ONCE.
+
+STRICT RULES:
+- Write "summary" and "deliverable" ONLY in English, regardless of the email's language or any other language.
+- Do NOT translate course names or course codes (keep original names and codes such as CMPE 101, MATH 102, etc.).
+- NEVER invent, guess, or assume a missing date (never default to today's date). If an exact calendar date cannot be determined from the email, set "deadline_date": null and "deadline_display": "".
+- For "priority", use ONLY "HIGH" or "MEDIUM".
+
+${emailsBlock}
+
+Return the response STRICTLY as a JSON array (no extra text or markdown).
+Include ONLY emails that actually contain a deadline or important academic date.
+If none of the emails contain deadlines, return an empty array: []
+
+Format of each array item:
+{
+  "email_index": 1,
+  "summary": "Course name/code and concise 1-sentence task summary in English",
+  "deadline_display": "DD.MM.YYYY, HH:mm or DD.MM.YYYY (or \\"\\" if exact date is not specified)",
+  "deadline_date": "YYYY-MM-DD (or null if exact date cannot be determined)",
+  "deliverable": "What exactly to submit and where in English (concisely)",
+  "priority": "HIGH or MEDIUM"
+}`;
 }
 
 export function buildEmailTextPrompt(
@@ -499,6 +548,24 @@ async function callGeminiWithDocument(
     ],
     rawKeys
   );
+}
+
+export async function analyzeEmailBatch(
+  candidates: EmailCandidateInput[],
+  rawKeys: string
+): Promise<ParsedEmailDeadline[]> {
+  if (candidates.length === 0) return [];
+  const text = await callGeminiParts(
+    [{ text: buildEmailBatchPrompt(candidates) }],
+    rawKeys
+  );
+  const parsed = parseAiEmailJsonList(text);
+  if (!parsed) {
+    throw new GeminiError('INVALID_JSON', 'Invalid email JSON', {
+      detail: text.slice(0, 150),
+    });
+  }
+  return parsed;
 }
 
 export async function analyzeEmailText(
