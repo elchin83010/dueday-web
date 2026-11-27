@@ -264,6 +264,15 @@ export function GmailCheckDialog({
         <div className="modal-body" style={{ gap: 12 }}>
           {phase === 'CONFIRM' && (
             <>
+              <div className="status-banner status-banner--amber col" style={{ gap: 6, fontWeight: 550 }}>
+                <span>{t('gmail_test_access_hint')}</span>
+                <a
+                  href="mailto:elchinbrave83010@gmail.com?subject=DueDay%20Gmail%20Test%20Access"
+                  style={{ color: 'inherit', textDecoration: 'underline', fontWeight: 700, alignSelf: 'flex-start' }}
+                >
+                  elchinbrave83010@gmail.com
+                </a>
+              </div>
               <p className="text-sm" style={{ margin: 0, whiteSpace: 'pre-line' }}>
                 {t('gmail_privacy_warning_body')}
               </p>
@@ -304,6 +313,15 @@ export function GmailCheckDialog({
           {phase === 'ERROR' && (
             <div className="col" style={{ gap: 10 }}>
               <div className="status-banner status-banner--error">{errorText}</div>
+              <div className="status-banner status-banner--amber col" style={{ gap: 6, fontWeight: 550 }}>
+                <span>{t('gmail_test_access_hint')}</span>
+                <a
+                  href="mailto:elchinbrave83010@gmail.com?subject=DueDay%20Gmail%20Test%20Access"
+                  style={{ color: 'inherit', textDecoration: 'underline', fontWeight: 700, alignSelf: 'flex-start' }}
+                >
+                  elchinbrave83010@gmail.com
+                </a>
+              </div>
             </div>
           )}
 

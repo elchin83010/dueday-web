@@ -142,6 +142,8 @@ const EN = {
   gmail_error_auth_failed: 'Gmail authorization failed: {0}',
   gmail_error_api: 'Gmail API error ({0}): {1}',
   gmail_error_network: 'Network error while contacting Gmail API.',
+  gmail_test_access_hint:
+    'Gmail check is in testing mode: contact elchinbrave83010@gmail.com to get tester access, then sign in.',
 
   // Settings
   settings_language_title: 'App language',
@@ -571,6 +573,8 @@ const RU: Record<TranslationKey, string> = {
   gmail_error_auth_failed: 'Ошибка авторизации Gmail: {0}',
   gmail_error_api: 'Ошибка Gmail API ({0}): {1}',
   gmail_error_network: 'Ошибка сети при обращении к Gmail API.',
+  gmail_test_access_hint:
+    'Проверка Gmail в режиме тестирования: обратитесь на почту elchinbrave83010@gmail.com, чтобы получить доступ к тестированию, и после этого сможете войти.',
 
   settings_language_title: 'Язык приложения',
   settings_language_desc: 'Применяется к интерфейсу и формату дат.',
@@ -987,6 +991,8 @@ const TR: Record<TranslationKey, string> = {
   gmail_error_auth_failed: 'Gmail yetkilendirme hatası: {0}',
   gmail_error_api: 'Gmail API hatası ({0}): {1}',
   gmail_error_network: "Gmail API'ye bağlanırken ağ hatası oluştu.",
+  gmail_test_access_hint:
+    'Gmail kontrolü test modundadır: test erişimi almak için elchinbrave83010@gmail.com adresine yazın, ardından giriş yapabilirsiniz.',
 
   settings_language_title: 'Uygulama dili',
   settings_language_desc: 'Arayüz ve tarih biçimleri için geçerlidir.',

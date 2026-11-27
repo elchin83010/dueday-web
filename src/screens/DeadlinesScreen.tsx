@@ -107,14 +107,19 @@ export function DeadlinesScreen({
       {(onCheckGmail || onImportFromEmail || onUploadSyllabus) && !showArchive && (
         <div className="col" style={{ gap: 8 }}>
           {onCheckGmail && (
-            <button
-              type="button"
-              className="btn btn--primary btn--full"
-              onClick={onCheckGmail}
-            >
-              <Icon name="mail" size={18} />
-              <span>{t('btn_check_gmail')}</span>
-            </button>
+            <div className="col" style={{ gap: 4 }}>
+              <button
+                type="button"
+                className="btn btn--primary btn--full"
+                onClick={onCheckGmail}
+              >
+                <Icon name="mail" size={18} />
+                <span>{t('btn_check_gmail')}</span>
+              </button>
+              <span className="text-xs text-muted" style={{ paddingInline: 2 }}>
+                {t('gmail_test_access_hint')}
+              </span>
+            </div>
           )}
           {(onImportFromEmail || onUploadSyllabus) && (
             <div className="row">

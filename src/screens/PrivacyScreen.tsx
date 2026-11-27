@@ -47,6 +47,9 @@ export function PrivacyScreen({ onOpenSettings }: PrivacyScreenProps) {
         <p className="text-sm text-muted" style={{ margin: 0, whiteSpace: 'pre-line' }}>
           {t('privacy_gmail_body')}
         </p>
+        <div className="status-banner status-banner--amber" style={{ fontWeight: 550 }}>
+          {t('gmail_test_access_hint')}
+        </div>
       </section>
 
       <section className="card col" style={{ gap: 8 }}>
