@@ -1,0 +1,429 @@
+import type {
+  BackupData,
+  Deadline,
+  Debt,
+  GradeComponent,
+  PersonalPlan,
+  QuickLink,
+  ScheduleItem,
+  StudySubject,
+  StudySubjectWithComponents,
+} from '../types/models';
+
+const DB_NAME = 'dueday_web_database';
+const DB_VERSION = 1;
+
+export const STORES = {
+  DEADLINES: 'deadlines',
+  SCHEDULE_ITEMS: 'schedule_items',
+  PERSONAL_PLANS: 'personal_plans',
+  DEBTS: 'debts',
+  QUICK_LINKS: 'quick_links',
+  STUDY_SUBJECTS: 'study_subjects',
+  GRADE_COMPONENTS: 'grade_components',
+} as const;
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+
+function openDatabase(): Promise<IDBDatabase> {
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = (event) => {
+      const db = request.result;
+      const isFresh = event.oldVersion === 0;
+
+      if (!db.objectStoreNames.contains(STORES.DEADLINES)) {
+        db.createObjectStore(STORES.DEADLINES, { keyPath: 'id', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains(STORES.SCHEDULE_ITEMS)) {
+        db.createObjectStore(STORES.SCHEDULE_ITEMS, { keyPath: 'id', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains(STORES.PERSONAL_PLANS)) {
+        db.createObjectStore(STORES.PERSONAL_PLANS, { keyPath: 'id', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains(STORES.DEBTS)) {
+        db.createObjectStore(STORES.DEBTS, { keyPath: 'id', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains(STORES.QUICK_LINKS)) {
+        const quickLinksStore = db.createObjectStore(STORES.QUICK_LINKS, {
+          keyPath: 'id',
+          autoIncrement: true,
+        });
+        if (isFresh) {
+          quickLinksStore.add({ title: 'Moodle / LMS', url: '' });
+          quickLinksStore.add({ title: 'Portal', url: '' });
+          quickLinksStore.add({ title: 'SoliClub', url: 'https://soliclub.com' });
+        }
+      }
+      if (!db.objectStoreNames.contains(STORES.STUDY_SUBJECTS)) {
+        db.createObjectStore(STORES.STUDY_SUBJECTS, { keyPath: 'id', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains(STORES.GRADE_COMPONENTS)) {
+        const compStore = db.createObjectStore(STORES.GRADE_COMPONENTS, {
+          keyPath: 'id',
+          autoIncrement: true,
+        });
+        compStore.createIndex('subjectId', 'subjectId', { unique: false });
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => {
+      dbPromise = null;
+      reject(request.error ?? new Error('Failed to open IndexedDB'));
+    };
+  });
+
+  return dbPromise;
+}
+
+function reqToPromise<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
+  });
+}
+
+function txDone(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+  });
+}
+
+async function getAllFromStore<T>(storeName: string): Promise<T[]> {
+  const db = await openDatabase();
+  const tx = db.transaction(storeName, 'readonly');
+  return reqToPromise(tx.objectStore(storeName).getAll() as IDBRequest<T[]>);
+}
+
+async function addToStore<T extends { id?: number }>(
+  storeName: string,
+  item: Omit<T, 'id'>
+): Promise<number> {
+  const db = await openDatabase();
+  const tx = db.transaction(storeName, 'readwrite');
+  const key = await reqToPromise(tx.objectStore(storeName).add(item));
+  await txDone(tx);
+  return Number(key);
+}
+
+async function putInStore<T extends { id: number }>(
+  storeName: string,
+  item: T
+): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(storeName, 'readwrite');
+  tx.objectStore(storeName).put(item);
+  await txDone(tx);
+}
+
+async function deleteFromStore(storeName: string, id: number): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(storeName, 'readwrite');
+  tx.objectStore(storeName).delete(id);
+  await txDone(tx);
+}
+
+export const dbApi = {
+  init: async (): Promise<void> => {
+    await openDatabase();
+  },
+
+  // Deadlines
+  getAllDeadlines: async (): Promise<Deadline[]> => {
+    return getAllFromStore<Deadline>(STORES.DEADLINES);
+  },
+
+  addDeadline: async (item: Omit<Deadline, 'id'>): Promise<number> => {
+    return addToStore<Deadline>(STORES.DEADLINES, item);
+  },
+
+  updateDeadline: async (item: Deadline): Promise<void> => {
+    return putInStore(STORES.DEADLINES, item);
+  },
+
+  setDeadlineCompleted: async (
+    id: number,
+    isCompleted: boolean,
+    completedAt: number
+  ): Promise<void> => {
+    const db = await openDatabase();
+    const tx = db.transaction(STORES.DEADLINES, 'readwrite');
+    const store = tx.objectStore(STORES.DEADLINES);
+    const existing = (await reqToPromise(store.get(id))) as Deadline | undefined;
+    if (existing) {
+      store.put({ ...existing, isCompleted, completedAt });
+    }
+    await txDone(tx);
+  },
+
+  deleteDeadline: async (id: number): Promise<void> => {
+    return deleteFromStore(STORES.DEADLINES, id);
+  },
+
+  deleteDeadlinesByIds: async (ids: number[]): Promise<void> => {
+    if (ids.length === 0) return;
+    const db = await openDatabase();
+    const tx = db.transaction(STORES.DEADLINES, 'readwrite');
+    const store = tx.objectStore(STORES.DEADLINES);
+    for (const id of ids) {
+      store.delete(id);
+    }
+    await txDone(tx);
+  },
+
+  // Schedule items
+  getAllScheduleItems: async (): Promise<ScheduleItem[]> => {
+    const items = await getAllFromStore<ScheduleItem>(STORES.SCHEDULE_ITEMS);
+    return items.sort(
+      (a, b) => a.dayOfWeek - b.dayOfWeek || a.time.localeCompare(b.time) || a.id - b.id
+    );
+  },
+
+  addScheduleItem: async (item: Omit<ScheduleItem, 'id'>): Promise<number> => {
+    return addToStore<ScheduleItem>(STORES.SCHEDULE_ITEMS, item);
+  },
+
+  addScheduleItems: async (items: Array<Omit<ScheduleItem, 'id'>>): Promise<void> => {
+    if (items.length === 0) return;
+    const db = await openDatabase();
+    const tx = db.transaction(STORES.SCHEDULE_ITEMS, 'readwrite');
+    const store = tx.objectStore(STORES.SCHEDULE_ITEMS);
+    for (const item of items) {
+      store.add(item);
+    }
+    await txDone(tx);
+  },
+
+  updateScheduleItem: async (item: ScheduleItem): Promise<void> => {
+    return putInStore(STORES.SCHEDULE_ITEMS, item);
+  },
+
+  deleteScheduleItem: async (id: number): Promise<void> => {
+    return deleteFromStore(STORES.SCHEDULE_ITEMS, id);
+  },
+
+  // Personal plans (Notes)
+  getAllPersonalPlans: async (): Promise<PersonalPlan[]> => {
+    const items = await getAllFromStore<PersonalPlan>(STORES.PERSONAL_PLANS);
+    return items.sort((a, b) => Number(a.isDone) - Number(b.isDone) || b.id - a.id);
+  },
+
+  getAllPersonalPlansAsc: async (): Promise<PersonalPlan[]> => {
+    const items = await getAllFromStore<PersonalPlan>(STORES.PERSONAL_PLANS);
+    return items.sort((a, b) => a.id - b.id);
+  },
+
+  addPersonalPlan: async (item: Omit<PersonalPlan, 'id'>): Promise<number> => {
+    return addToStore<PersonalPlan>(STORES.PERSONAL_PLANS, item);
+  },
+
+  updatePersonalPlan: async (item: PersonalPlan): Promise<void> => {
+    return putInStore(STORES.PERSONAL_PLANS, item);
+  },
+
+  deletePersonalPlan: async (id: number): Promise<void> => {
+    return deleteFromStore(STORES.PERSONAL_PLANS, id);
+  },
+
+  // Debts
+  getAllDebts: async (): Promise<Debt[]> => {
+    const items = await getAllFromStore<Debt>(STORES.DEBTS);
+    return items.sort((a, b) => Number(a.isRepaid) - Number(b.isRepaid) || b.id - a.id);
+  },
+
+  getAllDebtsAsc: async (): Promise<Debt[]> => {
+    const items = await getAllFromStore<Debt>(STORES.DEBTS);
+    return items.sort((a, b) => a.id - b.id);
+  },
+
+  addDebt: async (item: Omit<Debt, 'id'>): Promise<number> => {
+    return addToStore<Debt>(STORES.DEBTS, item);
+  },
+
+  updateDebt: async (item: Debt): Promise<void> => {
+    return putInStore(STORES.DEBTS, item);
+  },
+
+  deleteDebt: async (id: number): Promise<void> => {
+    return deleteFromStore(STORES.DEBTS, id);
+  },
+
+  // Quick links
+  getAllQuickLinks: async (): Promise<QuickLink[]> => {
+    const items = await getAllFromStore<QuickLink>(STORES.QUICK_LINKS);
+    return items.sort((a, b) => a.id - b.id);
+  },
+
+  addQuickLink: async (item: Omit<QuickLink, 'id'>): Promise<number> => {
+    return addToStore<QuickLink>(STORES.QUICK_LINKS, item);
+  },
+
+  updateQuickLink: async (item: QuickLink): Promise<void> => {
+    return putInStore(STORES.QUICK_LINKS, item);
+  },
+
+  deleteQuickLink: async (id: number): Promise<void> => {
+    return deleteFromStore(STORES.QUICK_LINKS, id);
+  },
+
+  // Study subjects & grade components
+  getSubjectsWithComponents: async (): Promise<StudySubjectWithComponents[]> => {
+    const db = await openDatabase();
+    const tx = db.transaction([STORES.STUDY_SUBJECTS, STORES.GRADE_COMPONENTS], 'readonly');
+    const [subjects, components] = await Promise.all([
+      reqToPromise(tx.objectStore(STORES.STUDY_SUBJECTS).getAll() as IDBRequest<StudySubject[]>),
+      reqToPromise(tx.objectStore(STORES.GRADE_COMPONENTS).getAll() as IDBRequest<GradeComponent[]>),
+    ]);
+
+    const bySubject = new Map<number, GradeComponent[]>();
+    for (const comp of components) {
+      const list = bySubject.get(comp.subjectId) ?? [];
+      list.push(comp);
+      bySubject.set(comp.subjectId, list);
+    }
+
+    return subjects
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+      .map((subject) => ({
+        subject,
+        components: (bySubject.get(subject.id) ?? []).sort(
+          (a, b) => a.sortOrder - b.sortOrder || a.id - b.id
+        ),
+      }));
+  },
+
+  addStudySubject: async (item: Omit<StudySubject, 'id'>): Promise<number> => {
+    return addToStore<StudySubject>(STORES.STUDY_SUBJECTS, item);
+  },
+
+  updateStudySubject: async (item: StudySubject): Promise<void> => {
+    return putInStore(STORES.STUDY_SUBJECTS, item);
+  },
+
+  updateSubjectMissedHours: async (id: number, missedHours: number): Promise<void> => {
+    const db = await openDatabase();
+    const tx = db.transaction(STORES.STUDY_SUBJECTS, 'readwrite');
+    const store = tx.objectStore(STORES.STUDY_SUBJECTS);
+    const existing = (await reqToPromise(store.get(id))) as StudySubject | undefined;
+    if (existing) {
+      store.put({ ...existing, missedHours: Math.max(0, missedHours) });
+    }
+    await txDone(tx);
+  },
+
+  updateSubjectTargetGrade: async (id: number, targetGrade: number | null): Promise<void> => {
+    const db = await openDatabase();
+    const tx = db.transaction(STORES.STUDY_SUBJECTS, 'readwrite');
+    const store = tx.objectStore(STORES.STUDY_SUBJECTS);
+    const existing = (await reqToPromise(store.get(id))) as StudySubject | undefined;
+    if (existing) {
+      store.put({ ...existing, targetGrade });
+    }
+    await txDone(tx);
+  },
+
+  deleteStudySubject: async (id: number): Promise<void> => {
+    const db = await openDatabase();
+    const tx = db.transaction([STORES.STUDY_SUBJECTS, STORES.GRADE_COMPONENTS], 'readwrite');
+    tx.objectStore(STORES.STUDY_SUBJECTS).delete(id);
+    const compStore = tx.objectStore(STORES.GRADE_COMPONENTS);
+    const index = compStore.index('subjectId');
+    const comps = (await reqToPromise(index.getAll(id))) as GradeComponent[];
+    for (const comp of comps) {
+      compStore.delete(comp.id);
+    }
+    await txDone(tx);
+  },
+
+  addGradeComponent: async (item: Omit<GradeComponent, 'id'>): Promise<number> => {
+    return addToStore<GradeComponent>(STORES.GRADE_COMPONENTS, item);
+  },
+
+  addGradeComponents: async (items: Array<Omit<GradeComponent, 'id'>>): Promise<void> => {
+    if (items.length === 0) return;
+    const db = await openDatabase();
+    const tx = db.transaction(STORES.GRADE_COMPONENTS, 'readwrite');
+    const store = tx.objectStore(STORES.GRADE_COMPONENTS);
+    for (const item of items) {
+      store.add(item);
+    }
+    await txDone(tx);
+  },
+
+  updateGradeComponent: async (item: GradeComponent): Promise<void> => {
+    return putInStore(STORES.GRADE_COMPONENTS, item);
+  },
+
+  deleteGradeComponent: async (id: number): Promise<void> => {
+    return deleteFromStore(STORES.GRADE_COMPONENTS, id);
+  },
+
+  // Atomic replacement for Backup import (exact parity with BackupManager.importInTransaction)
+  replaceAllInTransaction: async (data: BackupData): Promise<void> => {
+    const db = await openDatabase();
+    const storeNames = [
+      STORES.DEADLINES,
+      STORES.SCHEDULE_ITEMS,
+      STORES.PERSONAL_PLANS,
+      STORES.DEBTS,
+      STORES.QUICK_LINKS,
+      STORES.GRADE_COMPONENTS,
+      STORES.STUDY_SUBJECTS,
+    ];
+    const tx = db.transaction(storeNames, 'readwrite');
+
+    for (const name of storeNames) {
+      tx.objectStore(name).clear();
+    }
+
+    const dlStore = tx.objectStore(STORES.DEADLINES);
+    for (const d of data.deadlines) {
+      dlStore.add(d);
+    }
+
+    const schedStore = tx.objectStore(STORES.SCHEDULE_ITEMS);
+    for (const s of data.scheduleItems) {
+      schedStore.add(s);
+    }
+
+    const plansStore = tx.objectStore(STORES.PERSONAL_PLANS);
+    for (const p of data.personalPlans) {
+      plansStore.add(p);
+    }
+
+    const debtsStore = tx.objectStore(STORES.DEBTS);
+    for (const debt of data.debts) {
+      debtsStore.add(debt);
+    }
+
+    const linksStore = tx.objectStore(STORES.QUICK_LINKS);
+    for (const link of data.quickLinks) {
+      linksStore.add(link);
+    }
+
+    const subjStore = tx.objectStore(STORES.STUDY_SUBJECTS);
+    const compStore = tx.objectStore(STORES.GRADE_COMPONENTS);
+
+    for (const entry of data.studySubjects) {
+      const addReq = subjStore.add(entry.subject);
+      addReq.onsuccess = () => {
+        const newSubjectId = Number(addReq.result);
+        entry.components.forEach((comp, idx) => {
+          compStore.add({
+            ...comp,
+            subjectId: newSubjectId,
+            sortOrder: idx,
+          });
+        });
+      };
+    }
+
+    await txDone(tx);
+  },
+};

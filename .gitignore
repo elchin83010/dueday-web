@@ -1,0 +1,34 @@
+# Reference Android codebase (do not commit)
+android-reference/
+
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Backups, keys, secrets, and personal data
+DueDay_backup_*.json
+*backup*.json
+*.eml
+.env
+.env.*
+*.key
+*.pem
+*secret*
+*credentials*
+personal/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Editor & OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
