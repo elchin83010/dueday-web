@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { ExpandCollapseButton, useCardOverflow } from '../components/ExpandableText';
+import {
+  buildCardContentSignature,
+  ExpandCollapseButton,
+  useCardOverflow,
+  useExpandableCardRegistry,
+} from '../components/ExpandableText';
 import { Icon } from '../components/Icons';
 import { QuickLinksBlock } from '../components/QuickLinksBlock';
 import { useI18n } from '../i18n/I18nContext';
@@ -58,7 +63,7 @@ export function DeadlinesScreen({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingDeadline, setEditingDeadline] = useState<Deadline | null>(null);
   const [deadlineToDelete, setDeadlineToDelete] = useState<Deadline | null>(null);
-  const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
+  const expandable = useExpandableCardRegistry();
 
   const activeItems = useMemo(
     () => sortActiveDeadlines(deadlines.filter((d) => !d.isCompleted), sortAscending),
@@ -82,10 +87,6 @@ export function DeadlinesScreen({
     }
     return { overdueItems: overdue, upcomingItems: upcoming };
   }, [activeItems]);
-
-  const toggleExpanded = (key: string) => {
-    setExpandedCards((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
 
   const handleOpenLink = (url: string) => {
     if (!openHttpsUrl(url)) {
@@ -191,12 +192,13 @@ export function DeadlinesScreen({
           <div className="col" style={{ gap: 10 }}>
             {archivedItems.map((item) => {
               const cardKey = `archive_${item.id}`;
+              const sig = buildCardContentSignature(item.goal, item.whatToSubmit);
               return (
                 <ArchivedDeadlineCard
                   key={cardKey}
                   item={item}
-                  isExpanded={Boolean(expandedCards[cardKey])}
-                  onToggleExpand={() => toggleExpanded(cardKey)}
+                  isExpanded={expandable.isExpanded(cardKey, sig)}
+                  onToggleExpand={() => expandable.toggle(cardKey, sig)}
                   onEdit={() => {
                     setEditingDeadline(item);
                     setSheetOpen(true);
@@ -211,7 +213,7 @@ export function DeadlinesScreen({
         )
       ) : activeItems.length === 0 ? (
         <div className="empty-state">
-          <Icon name="add_task" size={46} style={{ color: 'var(--outline)' }} />
+          <Icon name="check" size={48} style={{ color: 'var(--outline)' }} />
           <span>{t('deadlines_empty')}</span>
         </div>
       ) : (
@@ -223,13 +225,14 @@ export function DeadlinesScreen({
               </div>
               {overdueItems.map((item) => {
                 const cardKey = `deadline_${item.id}`;
+                const sig = buildCardContentSignature(item.goal, item.whatToSubmit);
                 return (
                   <ActiveDeadlineCard
                     key={cardKey}
                     item={item}
                     isOverdue
-                    isExpanded={Boolean(expandedCards[cardKey])}
-                    onToggleExpand={() => toggleExpanded(cardKey)}
+                    isExpanded={expandable.isExpanded(cardKey, sig)}
+                    onToggleExpand={() => expandable.toggle(cardKey, sig)}
                     onEdit={() => {
                       setEditingDeadline(item);
                       setSheetOpen(true);
@@ -250,13 +253,14 @@ export function DeadlinesScreen({
 
           {upcomingItems.map((item) => {
             const cardKey = `deadline_${item.id}`;
+            const sig = buildCardContentSignature(item.goal, item.whatToSubmit);
             return (
               <ActiveDeadlineCard
                 key={cardKey}
                 item={item}
                 isOverdue={false}
-                isExpanded={Boolean(expandedCards[cardKey])}
-                onToggleExpand={() => toggleExpanded(cardKey)}
+                isExpanded={expandable.isExpanded(cardKey, sig)}
+                onToggleExpand={() => expandable.toggle(cardKey, sig)}
                 onEdit={() => {
                   setEditingDeadline(item);
                   setSheetOpen(true);

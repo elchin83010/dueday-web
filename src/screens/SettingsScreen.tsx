@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icons';
+import { ThemePicker } from '../components/ThemePicker';
 import { dbApi } from '../db/database';
 import { useI18n } from '../i18n/I18nContext';
-import { useTheme } from '../theme/ThemeContext';
-import type { AppLanguage, BackupData, Deadline, ThemeMode } from '../types/models';
+import type { AppLanguage, BackupData, Deadline } from '../types/models';
 import {
   backupToJsonString,
   buildBackupFromDatabase,
@@ -20,6 +20,7 @@ interface SettingsScreenProps {
   onDataChanged: () => Promise<void>;
   onSaved: () => void;
   onOpenPrivacy: () => void;
+  onOpenSetupGuide: () => void;
   onShowMessage: (text: string) => void;
 }
 
@@ -37,10 +38,10 @@ export function SettingsScreen({
   onDataChanged,
   onSaved,
   onOpenPrivacy,
+  onOpenSetupGuide,
   onShowMessage,
 }: SettingsScreenProps) {
   const { language, setLanguage, t } = useI18n();
-  const { mode, setMode } = useTheme();
 
   const [geminiKeys, setGeminiKeys] = useState(() => getGeminiApiKeys());
   const [keysVisible, setKeysVisible] = useState(false);
@@ -58,12 +59,6 @@ export function SettingsScreen({
     { code: 'en', label: t('lang_en') },
     { code: 'ru', label: t('lang_ru') },
     { code: 'tr', label: t('lang_tr') },
-  ];
-
-  const themeOptions: Array<{ value: ThemeMode; label: string }> = [
-    { value: 'system', label: t('theme_system') },
-    { value: 'light', label: t('theme_light') },
-    { value: 'dark', label: t('theme_dark') },
   ];
 
   const handleSaveSettings = () => {
@@ -187,24 +182,7 @@ export function SettingsScreen({
       </section>
 
       {/* Theme */}
-      <section className="card col" style={{ gap: 8 }}>
-        <h2 className="settings-card-title">{t('settings_theme_title')}</h2>
-        <p className="text-xs text-muted" style={{ margin: 0 }}>
-          {t('settings_theme_desc')}
-        </p>
-        <div className="chip-row" style={{ marginTop: 2 }}>
-          {themeOptions.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              className={`chip ${mode === opt.value ? 'selected' : ''}`}
-              onClick={() => setMode(opt.value)}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      </section>
+      <ThemePicker />
 
       {/* Gemini API Keys */}
       <section className="card col" style={{ gap: 10 }}>
@@ -213,6 +191,17 @@ export function SettingsScreen({
           <p className="text-xs text-muted" style={{ margin: 0 }}>
             {t('settings_ai_desc')}
           </p>
+        </div>
+
+        <div className="col" style={{ gap: 4 }}>
+          <button
+            type="button"
+            className="btn btn--tonal btn--full"
+            onClick={onOpenSetupGuide}
+          >
+            {t('btn_how_to_setup')}
+          </button>
+          <span className="text-xs text-muted">{t('settings_setup_guide_desc')}</span>
         </div>
 
         <div className="field">

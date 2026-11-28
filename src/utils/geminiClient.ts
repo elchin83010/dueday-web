@@ -1,11 +1,30 @@
-import type {
-  ParsedSyllabus,
-  PriorityLevel,
-  ScheduleItem,
-  SyllabusDeadlineItem,
-  SyllabusGradeComponentItem,
+import {
+  normalizePlanCategory,
+  normalizePlanUrgency,
+  type ParsedSyllabus,
+  type PriorityLevel,
+  type ScheduleItem,
+  type SyllabusDeadlineItem,
+  type SyllabusGradeComponentItem,
 } from '../types/models';
+import { BRAIN_DUMP_MAX_LENGTH, type BrainDumpItem } from './brainDump';
 import { normalizePriority } from './dateAndPriority';
+
+export type GeminiKeyCheckStatus =
+  | 'VALID'
+  | 'INVALID_KEY'
+  | 'QUOTA_EXHAUSTED'
+  | 'NETWORK_ERROR'
+  | 'API_ERROR';
+
+export type GeminiConnectionOverall = 'SKIPPED' | 'CONNECTED' | 'PARTIAL' | 'FAILED';
+
+export interface GeminiConnectionCheckResult {
+  overall: GeminiConnectionOverall;
+  validCount: number;
+  totalCount: number;
+  reason: 'SKIPPED' | 'OK_SINGLE' | 'OK_MULTI' | 'PARTIAL' | 'INVALID' | 'QUOTA' | 'NO_NETWORK' | 'API_ERROR';
+}
 
 export interface ParsedEmailDeadline {
   emailIndex: number;
@@ -35,7 +54,8 @@ export class GeminiError extends Error {
     | 'API_ERROR'
     | 'INVALID_JSON'
     | 'MAX_ATTEMPTS'
-    | 'NETWORK';
+    | 'NETWORK'
+    | 'TOO_LONG';
   readonly httpStatus?: number;
   readonly detail?: string;
   readonly keyCount?: number;
@@ -492,7 +512,12 @@ async function callGeminiParts(
       responseText.includes('429')
     ) {
       exhaustedKeys.add(idx);
-      if (keys.length > 1 && exhaustedKeys.size < keys.length) {
+      if (exhaustedKeys.size >= keys.length) {
+        throw new GeminiError('QUOTA_EXHAUSTED', 'All Gemini keys exhausted', {
+          keyCount: keys.length,
+        });
+      }
+      if (keys.length > 1) {
         currentKeyIdx = (idx + 1) % keys.length;
       }
       await sleep(1000);
@@ -643,4 +668,250 @@ export async function analyzeSyllabusFile(
     });
   }
   return parsed;
+}
+
+export function parseApiKeys(rawKeys: string): string[] {
+  return rawKeys
+    .split(/[,\n;]/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+}
+
+export function buildBrainDumpPrompt(
+  rawText: string,
+  todayStr: string = getTodayIso()
+): string {
+  return `You are a careful personal task organizer. Today's date is ${todayStr}.
+The user wrote or dictated the unstructured text below ("brain dump").
+Split it into concrete, distinct tasks/reminders.
+
+STRICT RULES:
+1. NEVER invent, add, or assume tasks, details, dates, or deadlines that the user did NOT mention.
+2. Keep each task's "title" and "date" in the EXACT same language as the user's input text (do NOT translate them).
+3. Assign "category" strictly to ONE of these 5 codes:
+   - "SHOPPING": groceries, buying items, pharmacy, shopping lists
+   - "HOME": household chores, cleaning, bills, repairs, errands at home
+   - "STUDY": classes, homework, exams, university tasks, reading, projects
+   - "PETS": pet food, vet, walking, pet care
+   - "OTHER": anything that does not clearly fit the 4 categories above
+4. For "date": preserve ONLY the date or time phrase explicitly mentioned for that task (for example: "tomorrow", "Friday", "30.11", "завтра вечером"). If no date/time was mentioned for that task, set "date": "". NEVER guess or default to today's date.
+5. For "urgency": set "URGENT" ONLY if the user explicitly indicates urgency or high priority (e.g., urgent, asap, immediately, срочно, обязательно сегодня, acil, !!!). Otherwise set "NORMAL".
+6. If the input contains no actionable tasks, return an empty array: []
+
+User text:
+${rawText}
+
+Return STRICTLY a JSON array (no markdown or commentary):
+[
+  {
+    "title": "Concise task in the user's original language",
+    "category": "SHOPPING|HOME|STUDY|PETS|OTHER",
+    "date": "Mentioned date/time or \\"\\"",
+    "urgency": "URGENT|NORMAL"
+  }
+]`;
+}
+
+export function parseBrainDumpJsonList(rawText: string): BrainDumpItem[] | null {
+  const cleaned = stripCodeFences(rawText);
+  const match = /\[[\s\S]*\]/.exec(cleaned);
+  if (!match) return null;
+
+  try {
+    const arr = JSON.parse(match[0]);
+    if (!Array.isArray(arr)) return null;
+    const list: BrainDumpItem[] = [];
+    for (const item of arr) {
+      if (typeof item !== 'object' || item === null) continue;
+      const obj = item as Record<string, unknown>;
+      const title = optCleanString(obj, 'title');
+      if (!title) continue;
+      list.push({
+        title,
+        category: normalizePlanCategory(optCleanString(obj, 'category')),
+        date: optCleanString(obj, 'date'),
+        urgency: normalizePlanUrgency(optCleanString(obj, 'urgency')),
+      });
+    }
+    return list;
+  } catch {
+    return null;
+  }
+}
+
+// Single request per button click (switches keys on 429 without looping/waiting; 1 retry on 503)
+export async function organizeBrainDumpWithAi(
+  rawText: string,
+  rawKeys: string
+): Promise<BrainDumpItem[]> {
+  if (rawText.length > BRAIN_DUMP_MAX_LENGTH) {
+    throw new GeminiError('TOO_LONG', `Text exceeds ${BRAIN_DUMP_MAX_LENGTH} characters`);
+  }
+
+  const keys = parseApiKeys(rawKeys);
+  if (keys.length === 0) {
+    throw new GeminiError('NO_KEYS', 'No Gemini API keys configured');
+  }
+
+  const prompt = buildBrainDumpPrompt(rawText);
+  const body = JSON.stringify({
+    contents: [{ parts: [{ text: prompt }] }],
+  });
+
+  const exhaustedKeys = new Set<number>();
+  let retried503 = false;
+  const maxAttempts = keys.length + 1;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (exhaustedKeys.size >= keys.length) {
+      throw new GeminiError('QUOTA_EXHAUSTED', 'All Gemini keys exhausted', {
+        keyCount: keys.length,
+      });
+    }
+
+    while (exhaustedKeys.has(currentKeyIdx % keys.length)) {
+      currentKeyIdx = (currentKeyIdx + 1) % keys.length;
+    }
+    const idx = currentKeyIdx % keys.length;
+    const apiKey = keys[idx];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new GeminiError('NETWORK', msg, { detail: msg });
+    }
+
+    const responseText = await response.text();
+    const code = response.status;
+
+    if (code === 429 || responseText.toUpperCase().includes('RESOURCE_EXHAUSTED')) {
+      exhaustedKeys.add(idx);
+      if (exhaustedKeys.size >= keys.length) {
+        throw new GeminiError('QUOTA_EXHAUSTED', 'All Gemini keys exhausted', {
+          keyCount: keys.length,
+        });
+      }
+      currentKeyIdx = (idx + 1) % keys.length;
+      continue;
+    }
+
+    if ((code === 503 || responseText.toUpperCase().includes('UNAVAILABLE')) && !retried503) {
+      retried503 = true;
+      await sleep(1500);
+      continue;
+    }
+
+    if (!response.ok) {
+      throw new GeminiError('API_ERROR', `Gemini API error ${code}`, {
+        httpStatus: code,
+        detail: responseText.slice(0, 200),
+      });
+    }
+
+    let text = '';
+    try {
+      const json = JSON.parse(responseText) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+    } catch {
+      throw new GeminiError('INVALID_JSON', 'Invalid Gemini response payload', {
+        detail: responseText.slice(0, 150),
+      });
+    }
+
+    const parsed = parseBrainDumpJsonList(text);
+    if (!parsed) {
+      throw new GeminiError('INVALID_JSON', 'Invalid brain dump JSON', {
+        detail: text.slice(0, 150),
+      });
+    }
+    return parsed;
+  }
+
+  if (exhaustedKeys.size >= keys.length) {
+    throw new GeminiError('QUOTA_EXHAUSTED', 'All Gemini keys exhausted', {
+      keyCount: keys.length,
+    });
+  }
+  throw new GeminiError('MAX_ATTEMPTS', 'Exceeded maximum attempts to organize notes');
+}
+
+export function classifyKeyCheckResponse(code: number, body: string): GeminiKeyCheckStatus {
+  const upper = body.toUpperCase();
+  if (code >= 200 && code <= 299) return 'VALID';
+  if (code === 429 || upper.includes('RESOURCE_EXHAUSTED')) return 'QUOTA_EXHAUSTED';
+  if (
+    code === 400 ||
+    code === 401 ||
+    code === 403 ||
+    upper.includes('API_KEY_INVALID') ||
+    upper.includes('PERMISSION_DENIED')
+  ) {
+    return 'INVALID_KEY';
+  }
+  return 'API_ERROR';
+}
+
+export async function testGeminiApiKeys(rawKeys: string): Promise<GeminiConnectionCheckResult> {
+  const keys = parseApiKeys(rawKeys);
+  if (keys.length === 0) {
+    return { overall: 'SKIPPED', validCount: 0, totalCount: 0, reason: 'SKIPPED' };
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { overall: 'FAILED', validCount: 0, totalCount: keys.length, reason: 'NO_NETWORK' };
+  }
+
+  const statuses: GeminiKeyCheckStatus[] = [];
+  for (const apiKey of keys) {
+    try {
+      const response = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',
+        {
+          method: 'GET',
+          headers: { 'x-goog-api-key': apiKey },
+        }
+      );
+      const body = await response.text();
+      statuses.push(classifyKeyCheckResponse(response.status, body));
+    } catch {
+      statuses.push('NETWORK_ERROR');
+    }
+  }
+
+  const total = keys.length;
+  const validCount = statuses.filter((s) => s === 'VALID').length;
+  const quotaCount = statuses.filter((s) => s === 'QUOTA_EXHAUSTED').length;
+  const invalidCount = statuses.filter((s) => s === 'INVALID_KEY').length;
+  const networkCount = statuses.filter((s) => s === 'NETWORK_ERROR').length;
+
+  if (validCount === total) {
+    return {
+      overall: 'CONNECTED',
+      validCount,
+      totalCount: total,
+      reason: total === 1 ? 'OK_SINGLE' : 'OK_MULTI',
+    };
+  }
+  if (validCount > 0) {
+    return { overall: 'PARTIAL', validCount, totalCount: total, reason: 'PARTIAL' };
+  }
+  if (invalidCount === total) {
+    return { overall: 'FAILED', validCount: 0, totalCount: total, reason: 'INVALID' };
+  }
+  if (quotaCount > 0) {
+    return { overall: 'FAILED', validCount: 0, totalCount: total, reason: 'QUOTA' };
+  }
+  if (networkCount > 0) {
+    return { overall: 'FAILED', validCount: 0, totalCount: total, reason: 'NO_NETWORK' };
+  }
+  return { overall: 'FAILED', validCount: 0, totalCount: total, reason: 'API_ERROR' };
 }

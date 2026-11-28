@@ -1,11 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { ThemeMode } from '../types/models';
-import { getSavedThemeMode, saveThemeMode } from '../utils/settingsStorage';
+import type { AppTheme, ThemeMode } from '../types/models';
+import {
+  getSavedAppTheme,
+  getSavedThemeMode,
+  saveAppTheme,
+  saveThemeMode,
+} from '../utils/settingsStorage';
+import { applyThemeTokensToRoot } from './themeSpecs';
 
 interface ThemeContextValue {
+  appTheme: AppTheme;
   mode: ThemeMode;
   resolvedTheme: 'light' | 'dark';
+  setAppTheme: (theme: AppTheme) => void;
   setMode: (mode: ThemeMode) => void;
   toggleQuickTheme: () => void;
 }
@@ -18,6 +26,7 @@ function getSystemTheme(): 'light' | 'dark' {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [appTheme, setAppThemeState] = useState<AppTheme>(() => getSavedAppTheme());
   const [mode, setModeState] = useState<ThemeMode>(() => getSavedThemeMode());
   const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>(() => getSystemTheme());
 
@@ -32,12 +41,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const resolvedTheme: 'light' | 'dark' = mode === 'system' ? systemTheme : mode;
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', resolvedTheme);
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      metaTheme.setAttribute('content', resolvedTheme === 'dark' ? '#0F172A' : '#2854C5');
-    }
-  }, [resolvedTheme]);
+    applyThemeTokensToRoot(appTheme, resolvedTheme === 'dark');
+  }, [appTheme, resolvedTheme]);
+
+  const setAppTheme = useCallback((next: AppTheme) => {
+    setAppThemeState(next);
+    saveAppTheme(next);
+  }, []);
 
   const setMode = useCallback((next: ThemeMode) => {
     setModeState(next);
@@ -51,8 +61,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [resolvedTheme]);
 
   const value = useMemo(
-    () => ({ mode, resolvedTheme, setMode, toggleQuickTheme }),
-    [mode, resolvedTheme, setMode, toggleQuickTheme]
+    () => ({ appTheme, mode, resolvedTheme, setAppTheme, setMode, toggleQuickTheme }),
+    [appTheme, mode, resolvedTheme, setAppTheme, setMode, toggleQuickTheme]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

@@ -1,6 +1,36 @@
 export type DeadlineSourceType = 'MANUAL' | 'EMAIL' | 'SYLLABUS' | 'UNKNOWN';
 export type PriorityLevel = 'HIGH' | 'MEDIUM';
 
+export type PlanCategory = 'SHOPPING' | 'HOME' | 'STUDY' | 'PETS' | 'OTHER';
+export type PlanUrgency = 'URGENT' | 'NORMAL';
+
+export const ALL_PLAN_CATEGORIES: readonly PlanCategory[] = [
+  'SHOPPING',
+  'HOME',
+  'STUDY',
+  'PETS',
+  'OTHER',
+] as const;
+
+export function normalizePlanCategory(raw: string | null | undefined): PlanCategory {
+  const norm = (raw ?? '').trim().toUpperCase();
+  if (
+    norm === 'SHOPPING' ||
+    norm === 'HOME' ||
+    norm === 'STUDY' ||
+    norm === 'PETS' ||
+    norm === 'OTHER'
+  ) {
+    return norm;
+  }
+  return 'OTHER';
+}
+
+export function normalizePlanUrgency(raw: string | null | undefined): PlanUrgency {
+  const norm = (raw ?? '').trim().toUpperCase();
+  return norm === 'URGENT' ? 'URGENT' : 'NORMAL';
+}
+
 export interface Deadline {
   id: number;
   goal: string;
@@ -31,6 +61,8 @@ export interface PersonalPlan {
   description: string;
   date: string;
   isDone: boolean;
+  category: PlanCategory;
+  urgency: PlanUrgency;
 }
 
 export interface Debt {
@@ -92,7 +124,8 @@ export interface BackupData {
 
 export type AppLanguage = 'en' | 'ru' | 'tr';
 export type ThemeMode = 'system' | 'light' | 'dark';
-export type AppScreen = 'MAIN' | 'SETTINGS' | 'ABOUT' | 'PRIVACY';
+export type AppTheme = 'GRAPHITE' | 'FOREST' | 'PAPER' | 'AMOLED' | 'CLASSIC';
+export type AppScreen = 'MAIN' | 'SETTINGS' | 'ABOUT' | 'PRIVACY' | 'ONBOARDING';
 export type MainTab = 'STUDY' | 'PLANS' | 'DEBTS';
 export type StudySubTab = 'DEADLINES' | 'ATTENDANCE' | 'GRADES';
 export type PlansSubTab = 'SCHEDULE' | 'PERSONAL';

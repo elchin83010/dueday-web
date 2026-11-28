@@ -15,6 +15,7 @@ import { AttendanceTab } from './screens/AttendanceTab';
 import { DeadlinesScreen } from './screens/DeadlinesScreen';
 import { DebtsScreen } from './screens/DebtsScreen';
 import { GradesTab } from './screens/GradesTab';
+import { OnboardingScreen } from './screens/OnboardingScreen';
 import { PlansScreen } from './screens/PlansScreen';
 import { PrivacyScreen } from './screens/PrivacyScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -40,7 +41,11 @@ import {
   MAX_GEMINI_FILE_BYTES,
   recognizeScheduleFromFile,
 } from './utils/geminiClient';
-import { getGeminiApiKeys, markFirstGeminiWarningSeen } from './utils/settingsStorage';
+import {
+  getGeminiApiKeys,
+  markFirstGeminiWarningSeen,
+  shouldShowOnboardingOnLaunch,
+} from './utils/settingsStorage';
 import { normalizeSubjectName } from './utils/studyCalculations';
 import {
   saveReviewedSyllabi,
@@ -59,7 +64,10 @@ function DueDayApp() {
   const { t } = useI18n();
   const { resolvedTheme, toggleQuickTheme } = useTheme();
 
-  const [currentScreen, setCurrentScreen] = useState<AppScreen>('MAIN');
+  const [currentScreen, setCurrentScreen] = useState<AppScreen>(() =>
+    shouldShowOnboardingOnLaunch() ? 'ONBOARDING' : 'MAIN'
+  );
+  const [onboardingReturnScreen, setOnboardingReturnScreen] = useState<AppScreen>('MAIN');
   const [selectedTab, setSelectedTab] = useState<MainTab>('STUDY');
   const [studySubTab, setStudySubTab] = useState<StudySubTab>('DEADLINES');
 
@@ -94,6 +102,7 @@ function DueDayApp() {
   const [showGmailCheckDialog, setShowGmailCheckDialog] = useState(false);
 
   const [snackbar, setSnackbar] = useState<SnackbarMessage | null>(null);
+  const [isWideLayout, setIsWideLayout] = useState(false);
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
@@ -189,6 +198,8 @@ function DueDayApp() {
             );
           case 'NETWORK':
             return err.detail || t('mail_unknown_gemini_error');
+          case 'TOO_LONG':
+            return err.message;
         }
       }
       return err instanceof Error ? err.message : t('mail_unknown_gemini_error');
@@ -441,6 +452,10 @@ function DueDayApp() {
   const handleDeleteDeadline = async (item: Deadline) => {
     await dbApi.deleteDeadline(item.id);
     await reloadData();
+    const { id: _id, ...rest } = item;
+    showSnackbar(t('snackbar_deleted_undo_title', item.goal), t('action_undo'), () => {
+      void dbApi.addDeadline(rest).then(reloadData);
+    });
   };
 
   // Quick links handlers
@@ -455,8 +470,14 @@ function DueDayApp() {
   };
 
   const handleDeleteQuickLink = async (id: number) => {
+    const existing = quickLinks.find((l) => l.id === id);
     await dbApi.deleteQuickLink(id);
     await reloadData();
+    if (existing) {
+      showSnackbar(t('snackbar_deleted_undo_title', existing.title), t('action_undo'), () => {
+        void dbApi.addQuickLink({ title: existing.title, url: existing.url }).then(reloadData);
+      });
+    }
   };
 
   // Study subjects & grade components handlers
@@ -527,13 +548,22 @@ function DueDayApp() {
     await reloadData();
   };
 
-  const handleDeleteClass = async (id: number) => {
-    await dbApi.deleteScheduleItem(id);
+  const handleDeleteClass = async (item: ScheduleItem) => {
+    await dbApi.deleteScheduleItem(item.id);
     await reloadData();
+    const { id: _id, ...rest } = item;
+    showSnackbar(t('snackbar_deleted_undo_title', item.subject), t('action_undo'), () => {
+      void dbApi.addScheduleItem(rest).then(reloadData);
+    });
   };
 
   const handleAddPlan = async (item: Omit<PersonalPlan, 'id'>) => {
     await dbApi.addPersonalPlan(item);
+    await reloadData();
+  };
+
+  const handleAddPlansBatch = async (items: Array<Omit<PersonalPlan, 'id'>>) => {
+    await dbApi.addPersonalPlans(items);
     await reloadData();
   };
 
@@ -542,9 +572,13 @@ function DueDayApp() {
     await reloadData();
   };
 
-  const handleDeletePlan = async (id: number) => {
-    await dbApi.deletePersonalPlan(id);
+  const handleDeletePlan = async (item: PersonalPlan) => {
+    await dbApi.deletePersonalPlan(item.id);
     await reloadData();
+    const { id: _id, ...rest } = item;
+    showSnackbar(t('snackbar_deleted_undo_title', item.title), t('action_undo'), () => {
+      void dbApi.addPersonalPlan(rest).then(reloadData);
+    });
   };
 
   // Debts handlers (strictly local, never sent to Gemini)
@@ -558,9 +592,13 @@ function DueDayApp() {
     await reloadData();
   };
 
-  const handleDeleteDebt = async (id: number) => {
-    await dbApi.deleteDebt(id);
+  const handleDeleteDebt = async (debt: Debt) => {
+    await dbApi.deleteDebt(debt.id);
     await reloadData();
+    const { id: _id, ...rest } = debt;
+    showSnackbar(t('snackbar_deleted_undo_title', debt.amount), t('action_undo'), () => {
+      void dbApi.addDebt(rest).then(reloadData);
+    });
   };
 
   const tabTitleKey =
@@ -586,7 +624,7 @@ function DueDayApp() {
     : '';
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${isWideLayout && currentScreen === 'MAIN' && selectedTab === 'PLANS' ? 'app-shell--wide' : ''}`}>
       <input
         ref={syllabusInputRef}
         type="file"
@@ -603,50 +641,52 @@ function DueDayApp() {
         onChange={handleScheduleFileSelected}
       />
 
-      <header className="top-bar">
-        <div className="top-bar-left">
-          {currentScreen !== 'MAIN' && (
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={t('cd_back')}
-              onClick={() => setCurrentScreen('MAIN')}
-            >
-              <Icon name="back" size={22} />
-            </button>
-          )}
-          <h1 className="top-bar-title">{topBarTitle}</h1>
-        </div>
-
-        {currentScreen === 'MAIN' && (
-          <div className="top-bar-actions">
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={t('cd_theme')}
-              onClick={toggleQuickTheme}
-            >
-              <Icon name={resolvedTheme === 'dark' ? 'sun' : 'moon'} size={20} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn icon-btn--brand"
-              aria-label={t('cd_about_developer')}
-              onClick={() => setCurrentScreen('ABOUT')}
-            >
-              <Icon name="developer" size={20} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={t('cd_settings')}
-              onClick={() => setCurrentScreen('SETTINGS')}
-            >
-              <Icon name="settings" size={22} />
-            </button>
+      {currentScreen !== 'ONBOARDING' && (
+        <header className="top-bar">
+          <div className="top-bar-left">
+            {currentScreen !== 'MAIN' && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('cd_back')}
+                onClick={() => setCurrentScreen('MAIN')}
+              >
+                <Icon name="back" size={22} />
+              </button>
+            )}
+            <h1 className="top-bar-title">{topBarTitle}</h1>
           </div>
-        )}
-      </header>
+
+          {currentScreen === 'MAIN' && (
+            <div className="top-bar-actions">
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('cd_theme')}
+                onClick={toggleQuickTheme}
+              >
+                <Icon name={resolvedTheme === 'dark' ? 'sun' : 'moon'} size={20} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn icon-btn--brand"
+                aria-label={t('cd_about_developer')}
+                onClick={() => setCurrentScreen('ABOUT')}
+              >
+                <Icon name="developer" size={20} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('cd_settings')}
+                onClick={() => setCurrentScreen('SETTINGS')}
+              >
+                <Icon name="settings" size={22} />
+              </button>
+            </div>
+          )}
+        </header>
+      )}
 
       <main
         className={`main-content ${currentScreen !== 'MAIN' ? 'main-content--no-nav' : ''}`}
@@ -759,10 +799,14 @@ function DueDayApp() {
             onUpdateClass={handleUpdateClass}
             onDeleteClass={handleDeleteClass}
             onAddPlan={handleAddPlan}
+            onAddPlansBatch={handleAddPlansBatch}
             onUpdatePlan={handleUpdatePlan}
             onDeletePlan={handleDeletePlan}
             onUploadSchedule={handleTriggerSchedulePicker}
             isRecognizingSchedule={isRecognizingSchedule}
+            onWideLayoutChange={setIsWideLayout}
+            onShowSnackbar={showSnackbar}
+            onOpenSettings={() => setCurrentScreen('SETTINGS')}
           />
         )}
 
@@ -781,6 +825,10 @@ function DueDayApp() {
             onDataChanged={reloadData}
             onSaved={() => setCurrentScreen('MAIN')}
             onOpenPrivacy={() => setCurrentScreen('PRIVACY')}
+            onOpenSetupGuide={() => {
+              setOnboardingReturnScreen('SETTINGS');
+              setCurrentScreen('ONBOARDING');
+            }}
             onShowMessage={(msg) => showSnackbar(msg)}
           />
         )}
@@ -794,6 +842,18 @@ function DueDayApp() {
 
         {currentScreen === 'PRIVACY' && (
           <PrivacyScreen onOpenSettings={() => setCurrentScreen('SETTINGS')} />
+        )}
+
+        {currentScreen === 'ONBOARDING' && (
+          <OnboardingScreen
+            onClose={(savedChanges) => {
+              if (savedChanges) {
+                showSnackbar(t('snackbar_settings_saved'));
+              }
+              setCurrentScreen(onboardingReturnScreen);
+              setOnboardingReturnScreen('MAIN');
+            }}
+          />
         )}
       </main>
 

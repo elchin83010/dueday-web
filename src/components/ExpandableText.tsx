@@ -1,6 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n/I18nContext';
 import { Icon } from './Icons';
+
+export function buildCardContentSignature(...parts: string[]): string {
+  return parts.map((p) => `${p.length}:${p}`).join('|');
+}
+
+export function useExpandableCardRegistry() {
+  const [expandedSignatures, setExpandedSignatures] = useState<Record<string, string>>({});
+
+  const isExpanded = useCallback(
+    (key: string, signature: string) => expandedSignatures[key] === signature,
+    [expandedSignatures]
+  );
+
+  const toggle = useCallback((key: string, signature: string) => {
+    setExpandedSignatures((prev) => {
+      const next = { ...prev };
+      if (next[key] === signature) {
+        delete next[key];
+      } else {
+        next[key] = signature;
+      }
+      return next;
+    });
+  }, []);
+
+  return { isExpanded, toggle };
+}
 
 export function useCardOverflow(depsKey: string, isExpanded: boolean) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -22,16 +49,22 @@ export function useCardOverflow(depsKey: string, isExpanded: boolean) {
           overflowed = true;
         }
       });
-      if (overflowed) {
-        setHasOverflow(true);
-      }
+      setHasOverflow(overflowed);
     };
 
     const raf = requestAnimationFrame(measure);
     window.addEventListener('resize', measure);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measure);
+      observer.observe(el);
+    }
+
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', measure);
+      observer?.disconnect();
     };
   }, [depsKey, isExpanded]);
 

@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { ExpandCollapseButton, useCardOverflow } from '../components/ExpandableText';
+import {
+  buildCardContentSignature,
+  ExpandCollapseButton,
+  useCardOverflow,
+  useExpandableCardRegistry,
+} from '../components/ExpandableText';
 import { Icon } from '../components/Icons';
 import { useI18n } from '../i18n/I18nContext';
 import type { Debt, DebtFilter } from '../types/models';
@@ -9,7 +14,7 @@ interface DebtsScreenProps {
   debts: Debt[];
   onAddDebt: (debt: Omit<Debt, 'id'>) => Promise<void>;
   onUpdateDebt: (debt: Debt) => Promise<void>;
-  onDeleteDebt: (id: number) => Promise<void>;
+  onDeleteDebt: (debt: Debt) => Promise<void>;
 }
 
 export function DebtsScreen({
@@ -23,7 +28,7 @@ export function DebtsScreen({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingDebt, setEditingDebt] = useState<Debt | null>(null);
   const [debtToDelete, setDebtToDelete] = useState<Debt | null>(null);
-  const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
+  const expandable = useExpandableCardRegistry();
 
   const activeCount = useMemo(() => debts.filter((d) => !d.isRepaid).length, [debts]);
   const repaidCount = debts.length - activeCount;
@@ -88,14 +93,13 @@ export function DebtsScreen({
         <div className="col" style={{ gap: 8 }}>
           {filteredDebts.map((debt) => {
             const cardKey = `debt_${debt.id}`;
+            const sig = buildCardContentSignature(debt.borrower, debt.lender, debt.note);
             return (
               <DebtCard
                 key={cardKey}
                 debt={debt}
-                isExpanded={Boolean(expandedCards[cardKey])}
-                onToggleExpand={() =>
-                  setExpandedCards((prev) => ({ ...prev, [cardKey]: !prev[cardKey] }))
-                }
+                isExpanded={expandable.isExpanded(cardKey, sig)}
+                onToggleExpand={() => expandable.toggle(cardKey, sig)}
                 onToggleRepaid={(checked) =>
                   void onUpdateDebt({ ...debt, isRepaid: checked })
                 }
@@ -137,7 +141,7 @@ export function DebtsScreen({
           onConfirm={async () => {
             const target = debtToDelete;
             setDebtToDelete(null);
-            await onDeleteDebt(target.id);
+            await onDeleteDebt(target);
           }}
         />
       )}

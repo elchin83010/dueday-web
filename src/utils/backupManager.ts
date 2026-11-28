@@ -1,14 +1,16 @@
 import { dbApi } from '../db/database';
-import type {
-  BackupData,
-  Deadline,
-  DeadlineSourceType,
-  Debt,
-  GradeComponent,
-  PersonalPlan,
-  QuickLink,
-  ScheduleItem,
-  StudySubjectBackup,
+import {
+  normalizePlanCategory,
+  normalizePlanUrgency,
+  type BackupData,
+  type Deadline,
+  type DeadlineSourceType,
+  type Debt,
+  type GradeComponent,
+  type PersonalPlan,
+  type QuickLink,
+  type ScheduleItem,
+  type StudySubjectBackup,
 } from '../types/models';
 import { normalizePriority } from './dateAndPriority';
 
@@ -108,6 +110,8 @@ export function backupToJsonString(data: BackupData): string {
       description: p.description,
       date: p.date,
       isDone: p.isDone,
+      category: normalizePlanCategory(p.category),
+      urgency: normalizePlanUrgency(p.urgency),
     })),
     debts: data.debts.map((debt) => ({
       borrower: debt.borrower,
@@ -284,6 +288,8 @@ export function parseAndValidateBackup(rawJson: string): BackupValidationResult 
       description: optString(rawItem, 'description'),
       date: optString(rawItem, 'date'),
       isDone: optBoolean(rawItem, 'isDone', false),
+      category: normalizePlanCategory(optString(rawItem, 'category')),
+      urgency: normalizePlanUrgency(optString(rawItem, 'urgency')),
     });
   }
 

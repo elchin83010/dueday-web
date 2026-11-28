@@ -21,12 +21,14 @@
       (function () {
         try {
           var mode = localStorage.getItem('dueday_theme') || 'system';
+          var palette = (localStorage.getItem('dueday_app_theme') || 'GRAPHITE').toLowerCase();
           var isDark =
             mode === 'dark' ||
             (mode === 'system' &&
               window.matchMedia &&
               window.matchMedia('(prefers-color-scheme: dark)').matches);
           document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-palette', palette);
         } catch (e) {}
       })();
     </script>

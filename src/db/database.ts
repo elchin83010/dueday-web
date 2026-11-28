@@ -1,17 +1,19 @@
-import type {
-  BackupData,
-  Deadline,
-  Debt,
-  GradeComponent,
-  PersonalPlan,
-  QuickLink,
-  ScheduleItem,
-  StudySubject,
-  StudySubjectWithComponents,
+import {
+  normalizePlanCategory,
+  normalizePlanUrgency,
+  type BackupData,
+  type Deadline,
+  type Debt,
+  type GradeComponent,
+  type PersonalPlan,
+  type QuickLink,
+  type ScheduleItem,
+  type StudySubject,
+  type StudySubjectWithComponents,
 } from '../types/models';
 
 const DB_NAME = 'dueday_web_database';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export const STORES = {
   DEADLINES: 'deadlines',
@@ -67,6 +69,27 @@ function openDatabase(): Promise<IDBDatabase> {
           autoIncrement: true,
         });
         compStore.createIndex('subjectId', 'subjectId', { unique: false });
+      }
+
+      // Migration v1 -> v2: backfill category & urgency on existing personal_plans without data loss
+      if (event.oldVersion > 0 && event.oldVersion < 2 && request.transaction) {
+        const plansStore = request.transaction.objectStore(STORES.PERSONAL_PLANS);
+        const cursorReq = plansStore.openCursor();
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          const record = cursor.value as Partial<PersonalPlan> & { id: number };
+          const nextCategory = normalizePlanCategory(record.category);
+          const nextUrgency = normalizePlanUrgency(record.urgency);
+          if (record.category !== nextCategory || record.urgency !== nextUrgency) {
+            cursor.update({
+              ...record,
+              category: nextCategory,
+              urgency: nextUrgency,
+            });
+          }
+          cursor.continue();
+        };
       }
     };
 
@@ -211,20 +234,55 @@ export const dbApi = {
   // Personal plans (Notes)
   getAllPersonalPlans: async (): Promise<PersonalPlan[]> => {
     const items = await getAllFromStore<PersonalPlan>(STORES.PERSONAL_PLANS);
-    return items.sort((a, b) => Number(a.isDone) - Number(b.isDone) || b.id - a.id);
+    return items
+      .map((item) => ({
+        ...item,
+        category: normalizePlanCategory(item.category),
+        urgency: normalizePlanUrgency(item.urgency),
+      }))
+      .sort((a, b) => Number(a.isDone) - Number(b.isDone) || b.id - a.id);
   },
 
   getAllPersonalPlansAsc: async (): Promise<PersonalPlan[]> => {
     const items = await getAllFromStore<PersonalPlan>(STORES.PERSONAL_PLANS);
-    return items.sort((a, b) => a.id - b.id);
+    return items
+      .map((item) => ({
+        ...item,
+        category: normalizePlanCategory(item.category),
+        urgency: normalizePlanUrgency(item.urgency),
+      }))
+      .sort((a, b) => a.id - b.id);
   },
 
   addPersonalPlan: async (item: Omit<PersonalPlan, 'id'>): Promise<number> => {
-    return addToStore<PersonalPlan>(STORES.PERSONAL_PLANS, item);
+    return addToStore<PersonalPlan>(STORES.PERSONAL_PLANS, {
+      ...item,
+      category: normalizePlanCategory(item.category),
+      urgency: normalizePlanUrgency(item.urgency),
+    });
+  },
+
+  addPersonalPlans: async (items: Array<Omit<PersonalPlan, 'id'>>): Promise<void> => {
+    if (items.length === 0) return;
+    const db = await openDatabase();
+    const tx = db.transaction(STORES.PERSONAL_PLANS, 'readwrite');
+    const store = tx.objectStore(STORES.PERSONAL_PLANS);
+    for (const item of items) {
+      store.add({
+        ...item,
+        category: normalizePlanCategory(item.category),
+        urgency: normalizePlanUrgency(item.urgency),
+      });
+    }
+    await txDone(tx);
   },
 
   updatePersonalPlan: async (item: PersonalPlan): Promise<void> => {
-    return putInStore(STORES.PERSONAL_PLANS, item);
+    return putInStore(STORES.PERSONAL_PLANS, {
+      ...item,
+      category: normalizePlanCategory(item.category),
+      urgency: normalizePlanUrgency(item.urgency),
+    });
   },
 
   deletePersonalPlan: async (id: number): Promise<void> => {

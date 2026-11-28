@@ -1,13 +1,16 @@
-import type { AppLanguage, ThemeMode } from '../types/models';
+import type { AppLanguage, AppTheme, ThemeMode } from '../types/models';
 
 const KEY_LANGUAGE = 'dueday_language';
 const KEY_THEME = 'dueday_theme';
+const KEY_APP_THEME = 'dueday_app_theme';
 const KEY_GEMINI_API_KEYS = 'dueday_gemini_api_keys';
 const KEY_IOS_HINT_DISMISSED = 'dueday_ios_hint_dismissed';
 const KEY_GEMINI_WARNING_SEEN = 'dueday_gemini_warning_seen';
+const KEY_ONBOARDING_COMPLETED = 'dueday_onboarding_completed';
 
 const SUPPORTED_LANGUAGES: AppLanguage[] = ['en', 'ru', 'tr'];
 const SUPPORTED_THEMES: ThemeMode[] = ['system', 'light', 'dark'];
+const SUPPORTED_APP_THEMES: AppTheme[] = ['GRAPHITE', 'FOREST', 'PAPER', 'AMOLED', 'CLASSIC'];
 
 export function getSavedLanguage(): AppLanguage {
   try {
@@ -46,6 +49,26 @@ export function getSavedThemeMode(): ThemeMode {
 export function saveThemeMode(mode: ThemeMode): void {
   try {
     localStorage.setItem(KEY_THEME, mode);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getSavedAppTheme(): AppTheme {
+  try {
+    const raw = (localStorage.getItem(KEY_APP_THEME) ?? '').trim().toUpperCase() as AppTheme;
+    if (SUPPORTED_APP_THEMES.includes(raw)) {
+      return raw;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'GRAPHITE';
+}
+
+export function saveAppTheme(theme: AppTheme): void {
+  try {
+    localStorage.setItem(KEY_APP_THEME, theme);
   } catch {
     // Ignore storage errors
   }
@@ -103,4 +126,30 @@ export function markFirstGeminiWarningSeen(): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+export function isOnboardingCompleted(): boolean {
+  try {
+    return localStorage.getItem(KEY_ONBOARDING_COMPLETED) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setOnboardingCompleted(completed = true): void {
+  try {
+    if (completed) {
+      localStorage.setItem(KEY_ONBOARDING_COMPLETED, '1');
+    } else {
+      localStorage.removeItem(KEY_ONBOARDING_COMPLETED);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function shouldShowOnboardingOnLaunch(): boolean {
+  if (isOnboardingCompleted()) return false;
+  if (getGeminiApiKeys().trim().length > 0) return false;
+  return true;
 }
