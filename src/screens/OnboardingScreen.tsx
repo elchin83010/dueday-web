@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DueDayLogo, Icon, type IconName } from '../components/Icons';
 import { useI18n } from '../i18n/I18nContext';
+import type { AppLanguage } from '../types/models';
 import {
   testGeminiApiKeys,
   type GeminiConnectionCheckResult,
@@ -17,18 +18,25 @@ import {
 } from '../utils/settingsStorage';
 
 const GEMINI_STUDIO_URL = 'https://aistudio.google.com/apikey';
-const TOTAL_STEPS = 4;
+const OUTLOOK_WEB_URL = 'https://outlook.office.com/mail/options/mail/forwarding';
+const TOTAL_STEPS = 5;
 
 interface OnboardingScreenProps {
   onClose: (savedChanges: boolean) => void;
 }
 
 export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
-  const { t } = useI18n();
-  const [step, setStep] = useState(0); // 0..3
+  const { language, setLanguage, t } = useI18n();
+  const [step, setStep] = useState(0); // 0..4
   const initialKeys = getGeminiApiKeys();
   const [geminiKeys, setGeminiKeys] = useState(initialKeys);
   const [keysVisible, setKeysVisible] = useState(false);
+
+  const languageOptions: Array<{ code: AppLanguage; label: string }> = [
+    { code: 'en', label: t('lang_en') },
+    { code: 'ru', label: t('lang_ru') },
+    { code: 'tr', label: t('lang_tr') },
+  ];
 
   const [gmailConnected, setGmailConnected] = useState(() => hasValidGmailMemoryToken());
   const [gmailConnecting, setGmailConnecting] = useState(false);
@@ -142,7 +150,25 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
       <div className="onboarding-body">
         {step === 0 && (
           <div className="col" style={{ gap: 14 }}>
-            <div className="col" style={{ alignItems: 'center', textAlign: 'center', gap: 8, paddingTop: 6 }}>
+            <div className="row-between" style={{ gap: 8 }}>
+              <span className="text-xs text-muted" style={{ fontWeight: 600 }}>
+                {t('onboarding_language_label')}
+              </span>
+              <div className="chip-row">
+                {languageOptions.map((opt) => (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    className={`chip ${language === opt.code ? 'selected' : ''}`}
+                    onClick={() => setLanguage(opt.code)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="col" style={{ alignItems: 'center', textAlign: 'center', gap: 8, paddingTop: 4 }}>
               <DueDayLogo size={64} />
               <h1 className="onboarding-title">{t('onboarding_step1_title')}</h1>
               <p className="text-sm text-muted" style={{ margin: 0, maxWidth: 440 }}>
@@ -178,7 +204,7 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
                 <Icon name="shield" size={18} style={{ color: 'var(--accent)' }} />
                 <strong style={{ fontSize: 14 }}>{t('onboarding_offline_privacy_title')}</strong>
               </div>
-              <p className="text-xs text-muted" style={{ margin: 0 }}>
+              <p className="text-xs text-muted" style={{ margin: 0, whiteSpace: 'pre-line' }}>
                 {t('onboarding_offline_privacy_body')}
               </p>
             </div>
@@ -225,6 +251,15 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
               </p>
             </div>
 
+            <div className="card col" style={{ gap: 6, background: 'var(--amber-bg)', borderColor: 'transparent' }}>
+              <strong style={{ fontSize: 14, color: 'var(--amber)' }}>
+                {t('onboarding_step3_test_title')}
+              </strong>
+              <p className="text-xs" style={{ margin: 0, color: 'var(--on-surface)' }}>
+                {t('onboarding_step3_test_body')}
+              </p>
+            </div>
+
             <div className="card col" style={{ gap: 12 }}>
               <p className="text-sm" style={{ margin: 0, whiteSpace: 'pre-line', lineHeight: 1.6 }}>
                 {t('onboarding_step3_steps')}
@@ -256,17 +291,8 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
               )}
 
               {gmailError && (
-                <div className="status-banner status-banner--danger">{gmailError}</div>
+                <div className="status-banner status-banner--error">{gmailError}</div>
               )}
-            </div>
-
-            <div className="card col" style={{ gap: 6, background: 'var(--amber-bg)', borderColor: 'transparent' }}>
-              <strong style={{ fontSize: 14, color: 'var(--amber)' }}>
-                {t('onboarding_step3_test_title')}
-              </strong>
-              <p className="text-xs" style={{ margin: 0, color: 'var(--on-surface)' }}>
-                {t('onboarding_step3_test_body')}
-              </p>
             </div>
           </div>
         )}
@@ -274,7 +300,47 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
         {step === 3 && (
           <div className="col" style={{ gap: 14 }}>
             <div className="col" style={{ gap: 6 }}>
-              <h1 className="onboarding-title">{t('onboarding_step4_title')}</h1>
+              <h1 className="onboarding-title">{t('onboarding_outlook_title')}</h1>
+              <p className="text-sm text-muted" style={{ margin: 0 }}>
+                {t('onboarding_outlook_subtitle')}
+              </p>
+            </div>
+
+            <div className="card col" style={{ gap: 6, background: 'var(--amber-bg)', borderColor: 'transparent' }}>
+              <strong style={{ fontSize: 14, color: 'var(--amber)' }}>
+                {t('onboarding_outlook_policy_title')}
+              </strong>
+              <p className="text-xs" style={{ margin: 0, color: 'var(--on-surface)' }}>
+                {t('onboarding_outlook_policy_body')}
+              </p>
+            </div>
+
+            <div className="card col" style={{ gap: 12 }}>
+              <p className="text-sm" style={{ margin: 0, whiteSpace: 'pre-line', lineHeight: 1.6 }}>
+                {t('onboarding_outlook_steps')}
+              </p>
+              <a
+                href={OUTLOOK_WEB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn--tonal btn--full"
+                style={{ textDecoration: 'none' }}
+              >
+                <Icon name="link" size={18} />
+                <span>{t('btn_open_outlook_settings')}</span>
+              </a>
+            </div>
+
+            <p className="text-xs text-muted" style={{ margin: 0 }}>
+              {t('onboarding_outlook_optional_note')}
+            </p>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="col" style={{ gap: 14 }}>
+            <div className="col" style={{ gap: 6 }}>
+              <h1 className="onboarding-title">{t('onboarding_step5_title')}</h1>
               <p className="text-sm text-muted" style={{ margin: 0 }}>
                 {t('onboarding_step4_subtitle')}
               </p>
@@ -361,7 +427,7 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
                           : geminiCheck.overall === 'PARTIAL'
                             ? 'status-banner--amber'
                             : geminiCheck.overall === 'FAILED'
-                              ? 'status-banner--danger'
+                              ? 'status-banner--error'
                               : ''
                       }`}
                     >

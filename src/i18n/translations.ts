@@ -503,6 +503,7 @@ const EN = {
   btn_next_step: 'Next',
   btn_save_and_start: 'Save and start',
   btn_finish_onboarding: 'Done',
+  onboarding_language_label: 'App language',
   onboarding_step1_title: 'Welcome to DueDay',
   onboarding_step1_subtitle: 'Everything you need for studies and daily plans in one place.',
   onboarding_feat_study_title: 'Deadlines, attendance & grades',
@@ -513,28 +514,40 @@ const EN = {
   onboarding_feat_debts_desc: 'Track money owed locally in your browser — works offline without a server.',
   onboarding_feat_ai_title: 'Optional AI & Gmail check',
   onboarding_feat_ai_desc: 'Import schedules/syllabi from PDF or photos and scan Gmail read-only for deadlines.',
-  onboarding_offline_privacy_title: 'Works without keys • Privacy',
+  onboarding_offline_privacy_title: 'Works without keys • What is sent to AI',
   onboarding_offline_privacy_body:
-    'Without keys, everything else works normally offline. Only when you run AI analysis (email check, syllabus/schedule import, or brain dump), email texts, uploaded files, and entered text are sent to Google Gemini. Your API key stays only in this browser and is never exported. Debts are never sent.',
+    'Without keys, everything works offline locally.\n• Sent to Google Gemini ONLY when you run AI: filtered email text, pasted emails/screenshots, uploaded syllabi/schedule files, and text entered in AI Brain Dump.\n• Never sent: Debts, your Gemini API key, and your Gmail OAuth token.',
   onboarding_step2_title: 'Step 2: Gemini API key',
   onboarding_step2_subtitle:
     'Needed only for AI features (syllabus & schedule recognition, email analysis, and AI brain dump).',
   onboarding_step2_steps:
-    '1. Tap the button below to open Google AI Studio.\n2. Sign in with your Google account and tap "Create API key".\n3. Copy the key (starts with AIza…) and paste it on the final step.',
+    '1. Tap the button below to open Google AI Studio.\n2. Sign in with your Google account and tap "Create API key".\n3. Copy the key (starts with AIza…) and paste it on the final step (the field stays hidden by default).',
   btn_open_gemini_studio: 'Open Google AI Studio',
   onboarding_step2_note:
     'You can skip this if you prefer adding everything manually, or add multiple keys later separated by commas.',
   onboarding_step3_title: 'Step 3: Sign in with Google for Gmail',
   onboarding_step3_subtitle:
-    'Optional: connect Gmail (read-only) right in your browser to scan unread emails from the last 2 days for deadlines — no app password needed.',
+    'Optional: connect Gmail (read-only) right in your browser to scan read and unread emails from the last 14 days for deadlines.',
   onboarding_step3_steps:
-    '1. On the Deadlines tab, tap "Check Gmail" whenever you want to scan unread mail.\n2. Sign in via Google Identity Services (scope: gmail.readonly only).\n3. Your OAuth token stays only in browser memory and emails in Gmail are never modified.',
-  onboarding_step3_test_title: 'Testing mode access',
+    '1. On the Deadlines tab, tap "Check Gmail" whenever you want to scan recent mail.\n2. Sign in via Google Identity Services (scope: gmail.readonly only).\n3. Your OAuth token stays only in browser memory and emails in Gmail are never modified.',
+  onboarding_step3_test_title: 'Test users only',
   onboarding_step3_test_body:
-    'Gmail sign-in is currently in testing mode. Contact elchinbrave83010@gmail.com to get tester access before signing in — or skip this step and use "From email" (paste text / screenshot / .eml) instead.',
+    'Gmail sign-in is currently restricted to approved test users. Contact elchinbrave83010@gmail.com to request tester access before signing in — or skip this step and use "From email" (paste text / screenshot / .eml) instead.',
   btn_test_gmail_signin: 'Connect Google (read-only)',
   onboarding_gmail_connected: 'Google connected (read-only session active in memory)',
+  onboarding_outlook_title: 'Step 4: Outlook forwarding (optional)',
+  onboarding_outlook_subtitle:
+    'If your university sends deadline emails to Microsoft Outlook, you can optionally forward them to Gmail.',
+  onboarding_outlook_policy_title: 'Check your university IT policy first',
+  onboarding_outlook_policy_body:
+    'Some universities forbid or disable automatic forwarding to external email addresses. Do not enable forwarding if your university rules prohibit it — simply skip this step and use "From email" (paste text, screenshot, or .eml).',
+  onboarding_outlook_steps:
+    '1. Open Outlook Web → Settings → Mail → Forwarding.\n2. Enable forwarding to your Gmail address.\n3. Check "Keep a copy of forwarded messages" and click Save.',
+  btn_open_outlook_settings: 'Open Outlook Forwarding',
+  onboarding_outlook_optional_note:
+    'Completely optional: you can skip this step anytime and import deadlines manually or via "From email".',
   onboarding_step4_title: 'Step 4: Key & connection check',
+  onboarding_step5_title: 'Step 5: Key & connection check',
   onboarding_step4_subtitle: 'Paste your Gemini API key below (or leave empty to skip) and test the connection.',
   onboarding_step4_privacy_note:
     'Reminder: without keys all local features work offline. On a free Gemini key, Google may use submitted content to improve its services.',
@@ -1038,6 +1051,7 @@ const RU: Record<TranslationKey, string> = {
   btn_next_step: 'Далее',
   btn_save_and_start: 'Сохранить и начать',
   btn_finish_onboarding: 'Готово',
+  onboarding_language_label: 'Язык приложения',
   onboarding_step1_title: 'Добро пожаловать в DueDay',
   onboarding_step1_subtitle: 'Всё нужное для учёбы и повседневных планов в одном месте.',
   onboarding_feat_study_title: 'Дедлайны, посещаемость и оценки',
@@ -1048,28 +1062,40 @@ const RU: Record<TranslationKey, string> = {
   onboarding_feat_debts_desc: 'Учёт долгов локально в браузере — работает офлайн без сервера.',
   onboarding_feat_ai_title: 'Почта и AI (по желанию)',
   onboarding_feat_ai_desc: 'Распознавание расписания и силлабусов из PDF/фото и проверка Gmail только на чтение.',
-  onboarding_offline_privacy_title: 'Работает без ключей • Приватность',
+  onboarding_offline_privacy_title: 'Работает без ключей • Что отправляется в ИИ',
   onboarding_offline_privacy_body:
-    'Без ключей всё остальное работает полностью офлайн. Только при запуске AI-анализа (проверка почты, загрузка силлабуса/расписания или «Слив мыслей») тексты писем, файлы и введённый текст отправляются в Google Gemini. Ключ хранится только в браузере и не экспортируется. Долги никуда не отправляются.',
+    'Без ключей всё работает полностью офлайн.\n• В Google Gemini отправляются ТОЛЬКО по вашему запуску: отфильтрованные письма, вставленный текст/скриншоты писем, загруженные силлабусы/расписание и текст «Слива мыслей».\n• Никогда не отправляются: раздел «Долги», ваш API-ключ Gemini и токен Gmail.',
   onboarding_step2_title: 'Шаг 2: Ключ Gemini API',
   onboarding_step2_subtitle:
     'Нужен только для AI-функций (распознавание силлабусов и расписания, анализ писем и «Слив мыслей»).',
   onboarding_step2_steps:
-    '1. Нажмите кнопку ниже, чтобы открыть Google AI Studio.\n2. Войдите в аккаунт Google и нажмите «Create API key».\n3. Скопируйте ключ (начинается с AIza…) — вставите его на последнем шаге.',
+    '1. Нажмите кнопку ниже, чтобы открыть Google AI Studio.\n2. Войдите в аккаунт Google и нажмите «Create API key».\n3. Скопируйте ключ (начинается с AIza…) — вставите его на последнем шаге (поле скрыто точками по умолчанию).',
   btn_open_gemini_studio: 'Открыть Google AI Studio',
   onboarding_step2_note:
     'Этот шаг можно пропустить, если будете вести всё вручную. Позже можно добавить несколько ключей через запятую.',
   onboarding_step3_title: 'Шаг 3: Вход через Google для Gmail',
   onboarding_step3_subtitle:
-    'По желанию: подключите Gmail (только чтение) прямо в браузере для поиска дедлайнов за последние 2 дня — пароль приложения не нужен.',
+    'По желанию: подключите Gmail (только чтение) прямо в браузере для поиска дедлайнов в письмах за последние 14 дней.',
   onboarding_step3_steps:
     '1. На вкладке «Дедлайны» нажмите «Проверить Gmail», когда захотите проверить почту.\n2. Войдите через Google Identity Services (доступ строго gmail.readonly).\n3. Токен OAuth хранится только в оперативной памяти вкладки, письма в Gmail не изменяются.',
-  onboarding_step3_test_title: 'Доступ к тестированию',
+  onboarding_step3_test_title: 'Только для тестовых пользователей',
   onboarding_step3_test_body:
-    'Вход в Gmail находится в режиме тестирования: обратитесь на почту elchinbrave83010@gmail.com, чтобы получить доступ к тестированию, и после этого сможете войти. Либо пропустите этот шаг и пользуйтесь кнопкой «Из письма» (текст / скриншот / .eml).',
+    'Вход через Gmail доступен только одобренным тестовым пользователям: напишите на elchinbrave83010@gmail.com, чтобы получить доступ, и после этого сможете войти. Либо пропустите этот шаг и пользуйтесь кнопкой «Из письма» (текст / скриншот / .eml).',
   btn_test_gmail_signin: 'Подключить Google (только чтение)',
   onboarding_gmail_connected: 'Google подключён (сессия только на чтение активна в памяти)',
+  onboarding_outlook_title: 'Шаг 4: Пересылка из Outlook (необязательно)',
+  onboarding_outlook_subtitle:
+    'Если учебная почта приходит в Microsoft Outlook, при желании можно настроить пересылку в Gmail.',
+  onboarding_outlook_policy_title: 'Проверьте правила вашего вуза',
+  onboarding_outlook_policy_body:
+    'Некоторые вузы и организации запрещают или отключают автоматическую пересылку писем на внешнюю почту. Если в вашем вузе это запрещено — не включайте пересылку, просто пропустите этот шаг и используйте «Из письма» (текст, скриншот или .eml).',
+  onboarding_outlook_steps:
+    '1. Откройте Outlook Web → Настройки → Почта → Пересылка.\n2. Включите пересылку на ваш адрес Gmail.\n3. Отметьте «Сохранять копию пересланных сообщений» и нажмите «Сохранить».',
+  btn_open_outlook_settings: 'Открыть пересылку Outlook',
+  onboarding_outlook_optional_note:
+    'Шаг полностью необязательный — его можно пропустить и добавлять дедлайны вручную или через «Из письма».',
   onboarding_step4_title: 'Шаг 4: Ключ и проверка подключения',
+  onboarding_step5_title: 'Шаг 5: Ключ и проверка подключения',
   onboarding_step4_subtitle: 'Вставьте ключ Gemini API ниже (или оставьте пустым) и проверьте подключение.',
   onboarding_step4_privacy_note:
     'Напоминание: без ключа все локальные функции работают офлайн. На бесплатном ключе Google может использовать отправленные данные для улучшения сервисов.',
@@ -1574,6 +1600,7 @@ const TR: Record<TranslationKey, string> = {
   btn_next_step: 'İleri',
   btn_save_and_start: 'Kaydet ve başla',
   btn_finish_onboarding: 'Tamam',
+  onboarding_language_label: 'Uygulama dili',
   onboarding_step1_title: "DueDay'e Hoş Geldiniz",
   onboarding_step1_subtitle: 'Dersleriniz ve günlük planlarınız için gereken her şey tek yerde.',
   onboarding_feat_study_title: 'Son teslimler, devam ve notlar',
@@ -1586,28 +1613,40 @@ const TR: Record<TranslationKey, string> = {
   onboarding_feat_ai_title: 'İsteğe bağlı AI ve Gmail kontrolü',
   onboarding_feat_ai_desc:
     "PDF/fotoğraftan ders programı veya izlence aktarın, Gmail'i salt okunur tarayın.",
-  onboarding_offline_privacy_title: 'Anahtarsız çalışır • Gizlilik',
+  onboarding_offline_privacy_title: "Anahtarsız çalışır • Yapay zekaya ne gönderilir",
   onboarding_offline_privacy_body:
-    "Anahtar olmadan diğer tüm özellikler çevrimdışı çalışır. Yalnızca AI analizini başlattığınızda e-posta metinleri, dosyalar ve girilen metin Google Gemini'ye gönderilir. API anahtarınız yalnızca tarayıcıda kalır ve dışa aktarılmaz. Borçlar asla gönderilmez.",
+    "Anahtar olmadan her şey çevrimdışı çalışır.\n• YALNIZCA AI başlattığınızda Google Gemini'ye gönderilenler: filtrelenen e-postalar, yapıştırılan metin/ekran görüntüleri, yüklenen izlence/program dosyaları ve AI not dökümü metni.\n• Asla gönderilmeyenler: Borçlar, Gemini API anahtarınız ve Gmail OAuth belirteciniz.",
   onboarding_step2_title: 'Adım 2: Gemini API anahtarı',
   onboarding_step2_subtitle:
     'Yalnızca AI özellikleri için gereklidir (izlence ve program tanıma, e-posta analizi ve AI not dökümü).',
   onboarding_step2_steps:
-    '1. Google AI Studio\'yu açmak için aşağıdaki düğmeye dokunun.\n2. Google hesabınızla giriş yapıp "Create API key"e dokunun.\n3. Anahtarı kopyalayın (AIza… ile başlar) ve son adımda yapıştırın.',
+    '1. Google AI Studio\'yu açmak için aşağıdaki düğmeye dokunun.\n2. Google hesabınızla giriş yapıp "Create API key"e dokunun.\n3. Anahtarı kopyalayın (AIza… ile başlar) ve son adımda yapıştırın (alan varsayılan olarak gizlidir).',
   btn_open_gemini_studio: "Google AI Studio'yu Aç",
   onboarding_step2_note:
     'Her şeyi manuel eklemek isterseniz bu adımı atlayabilirsiniz; daha sonra virgülle ayırarak birden fazla anahtar da ekleyebilirsiniz.',
   onboarding_step3_title: 'Adım 3: Gmail için Google ile giriş',
   onboarding_step3_subtitle:
-    "İsteğe bağlı: son 2 gündeki okunmamış e-postaları son teslimler için taramak üzere tarayıcıdan salt okunur Gmail bağlayın — uygulama şifresi gerekmez.",
+    "İsteğe bağlı: son 14 gündeki okunmuş ve okunmamış e-postaları taramak için tarayıcıdan salt okunur Gmail bağlayın.",
   onboarding_step3_steps:
     '1. Son teslimler sekmesinde "Gmail\'i kontrol et" düğmesine dokunun.\n2. Google Identity Services ile giriş yapın (yalnızca gmail.readonly izni).\n3. OAuth belirteci yalnızca tarayıcı belleğinde tutulur ve Gmail mesajları değiştirilmez.',
-  onboarding_step3_test_title: 'Test erişimi',
+  onboarding_step3_test_title: 'Yalnızca test kullanıcıları için',
   onboarding_step3_test_body:
-    'Gmail girişi test modundadır: test erişimi almak için elchinbrave83010@gmail.com adresine yazın, ardından giriş yapabilirsiniz. İsterseniz bu adımı atlayıp "E-postadan" (metin / ekran görüntüsü / .eml) özelliğini kullanabilirsiniz.',
+    'Gmail girişi şu anda yalnızca onaylı test kullanıcılarına açıktır. Test erişimi almak için elchinbrave83010@gmail.com adresine yazın, ardından giriş yapabilirsiniz — ya da bu adımı atlayıp "E-postadan" (metin / ekran görüntüsü / .eml) kullanın.',
   btn_test_gmail_signin: 'Google ile bağlan (salt okunur)',
   onboarding_gmail_connected: 'Google bağlandı (bellekte salt okunur oturum etkin)',
+  onboarding_outlook_title: 'Adım 4: Outlook yönlendirme (isteğe bağlı)',
+  onboarding_outlook_subtitle:
+    "Üniversite e-postalarınız Microsoft Outlook'a geliyorsa isteğe bağlı olarak Gmail'e yönlendirebilirsiniz.",
+  onboarding_outlook_policy_title: 'Önce üniversitenizin BT kurallarını kontrol edin',
+  onboarding_outlook_policy_body:
+    'Bazı üniversiteler harici e-posta adreslerine otomatik yönlendirmeyi yasaklar veya devre dışı bırakır. Üniversite kurallarınız izin vermiyorsa yönlendirmeyi açmayın — bu adımı atlayıp "E-postadan" (metin, ekran görüntüsü veya .eml) seçeneğini kullanın.',
+  onboarding_outlook_steps:
+    '1. Outlook Web → Ayarlar → Posta → İletme bölümünü açın.\n2. Gmail adresinize iletmeyi etkinleştirin.\n3. "İletilen iletilerin bir kopyasını sakla" seçeneğini işaretleyip Kaydet\'e tıklayın.',
+  btn_open_outlook_settings: 'Outlook İletme Ayarlarını Aç',
+  onboarding_outlook_optional_note:
+    'Tamamen isteğe bağlıdır: bu adımı atlayıp son teslimleri elle veya "E-postadan" ile ekleyebilirsiniz.',
   onboarding_step4_title: 'Adım 4: Anahtar ve bağlantı testi',
+  onboarding_step5_title: 'Adım 5: Anahtar ve bağlantı testi',
   onboarding_step4_subtitle:
     'Gemini API anahtarınızı aşağıya girin (veya atlamak için boş bırakın) ve bağlantıyı test edin.',
   onboarding_step4_privacy_note:
