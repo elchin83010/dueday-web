@@ -79,7 +79,8 @@ export function DeadlinesScreen({
     const overdue: Deadline[] = [];
     const upcoming: Deadline[] = [];
     for (const item of activeItems) {
-      if (item.dateMillis > 0 && getDaysRemainingNumber(item.dateMillis) < 0) {
+      const diff = getDaysRemainingNumber(item.dateMillis, item.date);
+      if (diff !== 999 && diff < 0) {
         overdue.push(item);
       } else {
         upcoming.push(item);
@@ -359,7 +360,7 @@ function ActiveDeadlineCard({
   onOpenLink,
 }: ActiveDeadlineCardProps) {
   const { language, t, formatDaysRemainingText } = useI18n();
-  const diffDays = getDaysRemainingNumber(item.dateMillis);
+  const diffDays = getDaysRemainingNumber(item.dateMillis, item.date);
   const remainingText = formatDaysRemainingText(diffDays);
   const formattedDate = formatDeadlineDate(
     item.date,

@@ -366,17 +366,76 @@ export function formatDeadlineDate(
   return trimmed || unannouncedLabel;
 }
 
-export function getDaysRemainingNumber(dateMillis: number): number {
-  if (dateMillis <= 0) return 999;
-  const now = new Date();
-  const nowUtcMidnight = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const targetDt = new Date(dateMillis);
-  const targetUtcMidnight = Date.UTC(
-    targetDt.getUTCFullYear(),
-    targetDt.getUTCMonth(),
-    targetDt.getUTCDate()
-  );
-  return Math.trunc((targetUtcMidnight - nowUtcMidnight) / (1000 * 60 * 60 * 24));
+export interface CalendarDate {
+  year: number;
+  month: number; // 1..12
+  dayOfMonth: number; // 1..31
+}
+
+/**
+ * Pure integer proleptic Gregorian calendar date to Unix epoch day (1970-01-01 = 0).
+ * Immune to DST transitions and local timezone hour offsets (port of Android DeadlineDateHelper).
+ */
+export function toEpochDay(year: number, month: number, dayOfMonth: number): number {
+  const y = year - (month <= 2 ? 1 : 0);
+  const era = Math.trunc((y >= 0 ? y : y - 399) / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + dayOfMonth - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+
+export function calendarDateFromUtcMillis(dateMillis: number): CalendarDate {
+  const dt = new Date(dateMillis);
+  return {
+    year: dt.getUTCFullYear(),
+    month: dt.getUTCMonth() + 1,
+    dayOfMonth: dt.getUTCDate(),
+  };
+}
+
+export function todayCalendarDate(now: Date = new Date()): CalendarDate {
+  return {
+    year: now.getFullYear(),
+    month: now.getMonth() + 1,
+    dayOfMonth: now.getDate(),
+  };
+}
+
+export function parseDeadlineCalendarDate(
+  rawDate = '',
+  dateMillis = 0
+): CalendarDate | null {
+  if (dateMillis > 0) {
+    return calendarDateFromUtcMillis(dateMillis);
+  }
+  const dateOnly = rawDate.trim().split(',')[0].trim();
+  if (!dateOnly) return null;
+  const parsedMillis = parseUtcDateString(dateOnly);
+  if (parsedMillis <= 0) return null;
+  return calendarDateFromUtcMillis(parsedMillis);
+}
+
+export function calculateRemainingCalendarDays(
+  targetDateMillis: number,
+  rawDate = '',
+  now: Date = new Date()
+): number | null {
+  const targetDate = parseDeadlineCalendarDate(rawDate, targetDateMillis);
+  if (!targetDate) return null;
+  const currentDate = todayCalendarDate(now);
+  const targetEpochDay = toEpochDay(targetDate.year, targetDate.month, targetDate.dayOfMonth);
+  const todayEpochDay = toEpochDay(currentDate.year, currentDate.month, currentDate.dayOfMonth);
+  return targetEpochDay - todayEpochDay;
+}
+
+export function getDaysRemainingNumber(
+  dateMillis: number,
+  rawDate = '',
+  now: Date = new Date()
+): number {
+  const diff = calculateRemainingCalendarDays(dateMillis, rawDate, now);
+  return diff === null ? 999 : diff;
 }
 
 export function getTodayDayOfWeek(): number {
@@ -477,12 +536,20 @@ export function resolveEmailDeadlineDate(
   };
 }
 
+function resolveEffectiveDateMillis(item: Pick<Deadline, 'date' | 'dateMillis'>): number {
+  if (item.dateMillis > 0) return item.dateMillis;
+  const cal = parseDeadlineCalendarDate(item.date, 0);
+  return cal ? Date.UTC(cal.year, cal.month - 1, cal.dayOfMonth) : 0;
+}
+
 export function sortActiveDeadlines(items: Deadline[], ascending: boolean): Deadline[] {
   return [...items].sort((a, b) => {
-    const aHasDate = a.dateMillis > 0 ? 0 : 1;
-    const bHasDate = b.dateMillis > 0 ? 0 : 1;
+    const aMs = resolveEffectiveDateMillis(a);
+    const bMs = resolveEffectiveDateMillis(b);
+    const aHasDate = aMs > 0 ? 0 : 1;
+    const bHasDate = bMs > 0 ? 0 : 1;
     if (aHasDate !== bHasDate) return aHasDate - bHasDate;
-    return ascending ? a.dateMillis - b.dateMillis : b.dateMillis - a.dateMillis;
+    return ascending ? aMs - bMs : bMs - aMs;
   });
 }
 
