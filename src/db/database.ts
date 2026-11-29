@@ -15,7 +15,7 @@ import {
 } from '../types/models';
 
 const DB_NAME = 'dueday_web_database';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const PROCESSED_EMAIL_RETENTION_MS = 60 * 24 * 60 * 60 * 1000;
 
 export const STORES = {
@@ -62,7 +62,6 @@ function openDatabase(): Promise<IDBDatabase> {
         if (isFresh) {
           quickLinksStore.add({ title: 'Moodle / LMS', url: '' });
           quickLinksStore.add({ title: 'Portal', url: '' });
-          quickLinksStore.add({ title: 'SoliClub', url: 'https://soliclub.com' });
         }
       }
       if (!db.objectStoreNames.contains(STORES.STUDY_SUBJECTS)) {
@@ -98,6 +97,23 @@ function openDatabase(): Promise<IDBDatabase> {
               category: nextCategory,
               urgency: nextUrgency,
             });
+          }
+          cursor.continue();
+        };
+      }
+
+      // Migration -> v4: remove university-specific default SoliClub quick link while preserving user links
+      if (event.oldVersion > 0 && event.oldVersion < 4 && request.transaction) {
+        const linksStore = request.transaction.objectStore(STORES.QUICK_LINKS);
+        const cursorReq = linksStore.openCursor();
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          const record = cursor.value as Partial<QuickLink>;
+          const normTitle = (record.title ?? '').trim().toLowerCase();
+          const normUrl = (record.url ?? '').trim().toLowerCase();
+          if (normTitle === 'soliclub' && normUrl.includes('soliclub.com')) {
+            cursor.delete();
           }
           cursor.continue();
         };

@@ -96,7 +96,7 @@ export function DeadlinesScreen({
   };
 
   return (
-    <div className="page-container" style={{ paddingBottom: showArchive ? 32 : 148 }}>
+    <div className="page-container" style={{ paddingBottom: showArchive ? 32 : 112 }}>
       <QuickLinksBlock
         links={quickLinks}
         onAdd={onAddQuickLink}
@@ -274,20 +274,9 @@ export function DeadlinesScreen({
         </div>
       )}
 
-      {/* Floating action buttons */}
+      {/* Single floating action button (upload syllabus is already inline at top so FAB never covers cards) */}
       {!showArchive && (
         <div className="fab-stack">
-          {onUploadSyllabus && (
-            <button
-              type="button"
-              className="fab fab--small"
-              aria-label={t('btn_upload_syllabus')}
-              title={t('btn_upload_syllabus')}
-              onClick={onUploadSyllabus}
-            >
-              <Icon name="upload_file" size={20} />
-            </button>
-          )}
           <button
             type="button"
             className="fab fab--primary"

@@ -19,6 +19,7 @@ interface SettingsScreenProps {
   deadlines: Deadline[];
   onDataChanged: () => Promise<void>;
   onSaved: () => void;
+  onOpenAbout: () => void;
   onOpenPrivacy: () => void;
   onOpenSetupGuide: () => void;
   onShowMessage: (text: string) => void;
@@ -37,6 +38,7 @@ export function SettingsScreen({
   deadlines,
   onDataChanged,
   onSaved,
+  onOpenAbout,
   onOpenPrivacy,
   onOpenSetupGuide,
   onShowMessage,
@@ -333,6 +335,24 @@ export function SettingsScreen({
           onClick={onOpenPrivacy}
         >
           {t('btn_open_privacy')}
+        </button>
+      </section>
+
+      {/* About developer (moved from TopBar into Settings) */}
+      <section className="card col" style={{ gap: 10 }}>
+        <div className="row" style={{ gap: 8 }}>
+          <Icon name="developer" size={20} style={{ color: 'var(--accent)' }} />
+          <h2 className="settings-card-title">{t('screen_about')}</h2>
+        </div>
+        <p className="text-xs text-muted" style={{ margin: 0 }}>
+          {t('about_made_by')} · {t('about_description')}
+        </p>
+        <button
+          type="button"
+          className="btn btn--outlined btn--full"
+          onClick={onOpenAbout}
+        >
+          {t('btn_open_about')}
         </button>
       </section>
 

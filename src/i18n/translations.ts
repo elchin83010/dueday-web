@@ -72,7 +72,7 @@ const EN = {
   dialog_new_quick_link: 'New quick link',
   dialog_edit_quick_link: 'Edit link',
   label_link_title_required: 'Title *',
-  placeholder_link_title: 'For example: Moodle / LMS, SoliClub',
+  placeholder_link_title: 'For example: Moodle / LMS, Student Portal',
   label_link_url_required: 'URL (https:// only) *',
   placeholder_link_url: 'https://example.com',
 
@@ -196,6 +196,7 @@ const EN = {
   about_privacy_text:
     'All data is stored locally in your browser (IndexedDB) and works offline. Only emails or files you explicitly submit are sent to Google Gemini. Your API key stays in this browser only and is never exported. The Debts section is never sent anywhere.',
   btn_open_privacy: 'Open Privacy page',
+  btn_open_about: 'Open About developer',
   privacy_intro:
     'DueDay Web is a static offline-first PWA with no backend server, no analytics, no trackers, no external fonts, and no third-party CDNs.',
   privacy_storage_title: 'Local browser storage & backup',
@@ -637,7 +638,7 @@ const RU: Record<TranslationKey, string> = {
   dialog_new_quick_link: 'Новая быстрая ссылка',
   dialog_edit_quick_link: 'Редактировать ссылку',
   label_link_title_required: 'Название *',
-  placeholder_link_title: 'Например: Moodle / LMS, SoliClub',
+  placeholder_link_title: 'Например: Moodle / LMS, Портал',
   label_link_url_required: 'URL (только https://) *',
   placeholder_link_url: 'https://example.com',
 
@@ -756,6 +757,7 @@ const RU: Record<TranslationKey, string> = {
   about_privacy_text:
     'Все данные хранятся локально в браузере (IndexedDB) и работают офлайн. В Google Gemini отправляются только письма и файлы, которые вы явно отправляете на анализ. API-ключ хранится только в браузере и не экспортируется. Раздел долгов туда никогда не отправляется.',
   btn_open_privacy: 'Открыть страницу «Приватность»',
+  btn_open_about: 'Открыть «О разработчике»',
   privacy_intro:
     'DueDay Web — статическое офлайн-PWA без собственного сервера, без аналитики, трекеров, внешних шрифтов и сторонних CDN.',
   privacy_storage_title: 'Хранение в браузере и резервные копии',
@@ -1183,7 +1185,7 @@ const TR: Record<TranslationKey, string> = {
   dialog_new_quick_link: 'Yeni hızlı bağlantı',
   dialog_edit_quick_link: 'Bağlantıyı düzenle',
   label_link_title_required: 'Başlık *',
-  placeholder_link_title: 'Örneğin: Moodle / LMS, SoliClub',
+  placeholder_link_title: 'Örneğin: Moodle / LMS, Öğrenci Portalı',
   label_link_url_required: 'URL (yalnızca https://) *',
   placeholder_link_url: 'https://example.com',
 
@@ -1303,6 +1305,7 @@ const TR: Record<TranslationKey, string> = {
   about_privacy_text:
     "Tüm veriler tarayıcınızda yerel olarak (IndexedDB) saklanır ve çevrimdışı çalışır. Yalnızca analiz için açıkça gönderdiğiniz e-postalar ve dosyalar Google Gemini'ye iletilir. API anahtarı yalnızca tarayıcıda kalır ve dışa aktarılmaz. Borçlar bölümü asla gönderilmez.",
   btn_open_privacy: 'Gizlilik sayfasını aç',
+  btn_open_about: 'Geliştirici hakkında',
   privacy_intro:
     'DueDay Web; sunucusuz, analitik, izleyici, harici yazı tipi ve üçüncü taraf CDN içermeyen statik bir çevrimdışı PWA uygulamasıdır.',
   privacy_storage_title: 'Tarayıcıda yerel depolama ve yedekleme',

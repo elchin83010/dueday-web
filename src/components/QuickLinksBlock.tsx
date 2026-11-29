@@ -36,11 +36,11 @@ export function QuickLinksBlock({
 
   return (
     <>
-      <section className="card" style={{ padding: 12 }}>
+      <section className="card quick-links-card">
         <div className="row-between">
           <div className="row" style={{ gap: 6 }}>
-            <Icon name="link" size={18} style={{ color: 'var(--accent)' }} />
-            <span style={{ fontSize: 14, fontWeight: 650, color: 'var(--accent)' }}>
+            <Icon name="link" size={16} style={{ color: 'var(--accent)' }} />
+            <span style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--accent)' }}>
               {t('quick_links_title')}
             </span>
           </div>
@@ -49,6 +49,7 @@ export function QuickLinksBlock({
             <button
               type="button"
               className="btn btn--text btn--sm"
+              style={{ padding: '4px 8px', minHeight: 28 }}
               onClick={openNew}
             >
               {t('btn_add_link')}
@@ -56,16 +57,17 @@ export function QuickLinksBlock({
             <button
               type="button"
               className="icon-btn icon-btn--sm"
+              style={{ width: 28, height: 28 }}
               aria-label={t(isExpanded ? 'cd_collapse' : 'cd_expand')}
               onClick={() => setIsExpanded((v) => !v)}
             >
-              <Icon name={isExpanded ? 'arrow_up' : 'arrow_down'} size={20} />
+              <Icon name={isExpanded ? 'arrow_up' : 'arrow_down'} size={18} />
             </button>
           </div>
         </div>
 
         {isExpanded && (
-          <div style={{ marginTop: 8 }}>
+          <div style={{ marginTop: 6 }}>
             {links.length === 0 ? (
               <p className="text-xs text-muted" style={{ margin: 0 }}>
                 {t('quick_links_empty')}

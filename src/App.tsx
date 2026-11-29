@@ -653,7 +653,11 @@ function DueDayApp() {
                 type="button"
                 className="icon-btn"
                 aria-label={t('cd_back')}
-                onClick={() => setCurrentScreen('MAIN')}
+                onClick={() =>
+                  setCurrentScreen(
+                    currentScreen === 'ABOUT' || currentScreen === 'PRIVACY' ? 'SETTINGS' : 'MAIN'
+                  )
+                }
               >
                 <Icon name="back" size={22} />
               </button>
@@ -670,14 +674,6 @@ function DueDayApp() {
                 onClick={toggleQuickTheme}
               >
                 <Icon name={resolvedTheme === 'dark' ? 'sun' : 'moon'} size={20} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn icon-btn--brand"
-                aria-label={t('cd_about_developer')}
-                onClick={() => setCurrentScreen('ABOUT')}
-              >
-                <Icon name="developer" size={20} />
               </button>
               <button
                 type="button"
@@ -828,6 +824,7 @@ function DueDayApp() {
             deadlines={deadlines}
             onDataChanged={reloadData}
             onSaved={() => setCurrentScreen('MAIN')}
+            onOpenAbout={() => setCurrentScreen('ABOUT')}
             onOpenPrivacy={() => setCurrentScreen('PRIVACY')}
             onOpenSetupGuide={() => {
               setOnboardingReturnScreen('SETTINGS');
