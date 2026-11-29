@@ -460,6 +460,7 @@ const EN = {
   schedule_in_hours_minutes: 'in {0} h {1} min',
   schedule_overlap_badge: 'Time overlap',
   schedule_untimed_label: 'No time',
+  schedule_next_week_badge: 'Next week',
 
   // Personal Plans: AI Brain Dump & Categories
   plan_cat_shopping: 'Shopping',
@@ -1011,6 +1012,7 @@ const RU: Record<TranslationKey, string> = {
   schedule_in_hours_minutes: 'через {0} ч {1} мин',
   schedule_overlap_badge: 'Пересечение',
   schedule_untimed_label: 'Без времени',
+  schedule_next_week_badge: 'Следующая неделя',
 
   plan_cat_shopping: 'Покупки',
   plan_cat_home: 'Дом',
@@ -1560,6 +1562,7 @@ const TR: Record<TranslationKey, string> = {
   schedule_in_hours_minutes: '{0} sa {1} dk sonra',
   schedule_overlap_badge: 'Zaman çakışması',
   schedule_untimed_label: 'Saatsiz',
+  schedule_next_week_badge: 'Gelecek hafta',
 
   plan_cat_shopping: 'Alışveriş',
   plan_cat_home: 'Ev',

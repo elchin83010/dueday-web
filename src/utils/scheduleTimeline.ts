@@ -72,23 +72,46 @@ export function toIsoDayOfWeek(jsDay: number): number {
   return jsDay === 0 ? 7 : jsDay;
 }
 
-export function buildCurrentWeekDays(reference: Date = new Date()): WeekDayInfo[] {
+export function buildCurrentWeekDays(
+  reference: Date = new Date(),
+  advanceWeekendToNextWeek = false
+): WeekDayInfo[] {
   const todayIso = toIsoDayOfWeek(reference.getDay());
+  const shouldAdvance = advanceWeekendToNextWeek && (todayIso === 6 || todayIso === 7);
+  const mondayOffsetDays = -(todayIso - 1) + (shouldAdvance ? 7 : 0);
   const monday = new Date(
     reference.getFullYear(),
     reference.getMonth(),
-    reference.getDate() - (todayIso - 1)
+    reference.getDate() + mondayOffsetDays
   );
   const result: WeekDayInfo[] = [];
   for (let dayIso = 1; dayIso <= 7; dayIso++) {
-    const dayDate = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + (dayIso - 1));
+    const dayDate = new Date(
+      monday.getFullYear(),
+      monday.getMonth(),
+      monday.getDate() + (dayIso - 1)
+    );
     result.push({
       dayOfWeek: dayIso,
       dayOfMonth: dayDate.getDate(),
-      isToday: dayIso === todayIso,
+      isToday: !shouldAdvance && dayIso === todayIso,
     });
   }
   return result;
+}
+
+export function computeWeekGridInitialScrollOffset(params: {
+  weekDays: readonly WeekDayInfo[];
+  visibleDays: number;
+  dayColumnWidthPx: number;
+}): number {
+  const { weekDays, visibleDays, dayColumnWidthPx } = params;
+  if (visibleDays >= weekDays.length || dayColumnWidthPx <= 0) return 0;
+  const todayIndex = weekDays.findIndex((d) => d.isToday);
+  if (todayIndex < 0) return 0;
+  const maxStartIndex = Math.max(0, weekDays.length - visibleDays);
+  const startIndex = Math.max(0, Math.min(maxStartIndex, todayIndex - Math.floor(visibleDays / 2)));
+  return Math.round(startIndex * dayColumnWidthPx);
 }
 
 export function parseTimeRange(timeStr: string): ParsedTimeRange | null {

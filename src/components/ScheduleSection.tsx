@@ -7,6 +7,7 @@ import {
   buildCurrentWeekDays,
   buildDayTimelineEntries,
   buildWeekGridDayLayout,
+  computeWeekGridInitialScrollOffset,
   computeWeekHourBounds,
   courseColorStyle,
   formatBreakDuration,
@@ -73,6 +74,9 @@ export function ScheduleSection({
     return now.getHours() * 60 + now.getMinutes();
   });
   const [weekDays, setWeekDays] = useState<WeekDayInfo[]>(() => buildCurrentWeekDays());
+  const [weekGridDays, setWeekGridDays] = useState<WeekDayInfo[]>(() =>
+    buildCurrentWeekDays(new Date(), true)
+  );
 
   // Touch swipe tracking for day view
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -82,7 +86,8 @@ export function ScheduleSection({
     const interval = window.setInterval(() => {
       const now = new Date();
       setNowMinutes(now.getHours() * 60 + now.getMinutes());
-      setWeekDays(buildCurrentWeekDays(now));
+      setWeekDays(buildCurrentWeekDays(now, false));
+      setWeekGridDays(buildCurrentWeekDays(now, true));
     }, 30_000);
     return () => window.clearInterval(interval);
   }, []);
@@ -306,7 +311,7 @@ export function ScheduleSection({
         </div>
       ) : (
         <WeekScheduleGrid
-          weekDays={weekDays}
+          weekDays={weekGridDays}
           itemsByDay={itemsByDay}
           allScheduleItems={scheduleItems}
           nowMinutes={nowMinutes}
@@ -546,6 +551,48 @@ function WeekScheduleGrid({
   onEditClass: (item: ScheduleItem) => void;
 }) {
   const { t } = useI18n();
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const hasAutoScrolledRef = useRef(false);
+  const [containerWidth, setContainerWidth] = useState<number>(0);
+
+  const TIME_AXIS_WIDTH = 46;
+  const isCompactPhone = containerWidth > 0 && containerWidth < 680;
+  const visibleDays = isCompactPhone ? 5 : 7;
+  const dayColumnWidthPx = isCompactPhone
+    ? Math.max(54, (containerWidth - TIME_AXIS_WIDTH - 6) / 5)
+    : 0;
+  const isNextWeekShifted = weekDays.length === 7 && weekDays.every((d) => !d.isToday);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      const next = el.clientWidth;
+      if (next > 0) setContainerWidth(next);
+    };
+    updateWidth();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateWidth);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, []);
+
+  // Auto-scroll to focus today (centered in 5-day mobile window) on open
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || containerWidth <= 0 || hasAutoScrolledRef.current) return;
+    const offset = computeWeekGridInitialScrollOffset({
+      weekDays,
+      visibleDays,
+      dayColumnWidthPx,
+    });
+    el.scrollLeft = offset;
+    hasAutoScrolledRef.current = true;
+  }, [weekDays, visibleDays, dayColumnWidthPx, containerWidth]);
+
   const { startHour, endHour } = useMemo(
     () => computeWeekHourBounds(allScheduleItems),
     [allScheduleItems]
@@ -577,14 +624,26 @@ function WeekScheduleGrid({
     return arr;
   }, [startHour, endHour]);
 
+  const gridTemplateColumns = isCompactPhone
+    ? `repeat(7, ${dayColumnWidthPx}px)`
+    : 'repeat(7, minmax(0, 1fr))';
+  const innerWidthStyle = isCompactPhone
+    ? { width: TIME_AXIS_WIDTH + dayColumnWidthPx * 7 + 6 }
+    : { width: '100%' };
+
   return (
     <div className="col" style={{ gap: 10 }}>
-      <div className="week-grid-scroll">
-        <div className="week-grid-inner">
+      {isNextWeekShifted && (
+        <div className="row" style={{ gap: 6 }}>
+          <span className="badge badge--secondary">{t('schedule_next_week_badge')}</span>
+        </div>
+      )}
+      <div className="week-grid-scroll" ref={scrollContainerRef}>
+        <div className="week-grid-inner" style={innerWidthStyle}>
           {/* Header row */}
           <div className="week-grid-header-row">
             <div className="week-grid-time-spacer" />
-            <div className="week-grid-days-header">
+            <div className="week-grid-days-header" style={{ gridTemplateColumns }}>
               {weekDays.map((dayInfo) => {
                 const shortKey = DAY_SHORT_KEYS[dayInfo.dayOfWeek - 1]?.key ?? 'day_short_mon';
                 return (
@@ -617,7 +676,10 @@ function WeekScheduleGrid({
             </div>
 
             {/* 7 day columns */}
-            <div className="week-grid-columns" style={{ height: gridHeightPx }}>
+            <div
+              className="week-grid-columns"
+              style={{ height: gridHeightPx, gridTemplateColumns }}
+            >
               {weekDays.map((dayInfo) => {
                 const placedItems = dayLayouts.get(dayInfo.dayOfWeek)?.placed ?? [];
                 return (

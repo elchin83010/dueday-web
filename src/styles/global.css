@@ -1524,13 +1524,13 @@ a {
 .week-grid-scroll {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--outline-variant);
   border-radius: 16px;
   background: var(--surface);
 }
 
 .week-grid-inner {
-  min-width: 760px;
   width: 100%;
 }
 
@@ -1539,31 +1539,35 @@ a {
   align-items: center;
   position: sticky;
   top: 0;
-  z-index: 4;
+  z-index: 6;
   background: var(--surface);
   border-bottom: 1px solid var(--outline-variant);
   padding: 6px 6px 6px 0;
 }
 
 .week-grid-time-spacer {
-  width: 50px;
+  width: 46px;
   flex-shrink: 0;
+  position: sticky;
+  left: 0;
+  z-index: 7;
+  background: var(--surface);
 }
 
 .week-grid-days-header {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(7, minmax(100px, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
 }
 
 .week-grid-day-header {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 4px;
-  border-radius: 10px;
-  font-size: 12px;
+  padding: 5px 2px;
+  border-radius: 9px;
+  font-size: 11.5px;
   font-weight: 550;
   background: var(--surface-variant);
   color: var(--on-surface);
@@ -1582,16 +1586,19 @@ a {
 }
 
 .week-grid-time-axis {
-  width: 50px;
+  width: 46px;
   flex-shrink: 0;
-  position: relative;
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  background: var(--surface);
 }
 
 .week-grid-time-label {
   position: absolute;
   right: 6px;
   transform: translateY(-6px);
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--on-surface-variant);
   font-variant-numeric: tabular-nums;
 }
@@ -1599,7 +1606,7 @@ a {
 .week-grid-columns {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(7, minmax(100px, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   position: relative;
 }
 
