@@ -59,7 +59,7 @@ export function EmailImportDialog({
   onOpenSettings,
   onShowMessage,
 }: EmailImportDialogProps) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [inputMode, setInputMode] = useState<'TEXT' | 'FILE'>('TEXT');
@@ -183,7 +183,7 @@ export function EmailImportDialog({
       let sourceEmailId = '';
 
       if (inputMode === 'FILE' && selectedImage) {
-        parsedList = await analyzeEmailImageFile(selectedImage, keys);
+        parsedList = await analyzeEmailImageFile(selectedImage, keys, language);
       } else if (inputMode === 'FILE' && parsedEml) {
         fallbackSubject = parsedEml.subject;
         sourceEmailId = parsedEml.messageId;
@@ -193,7 +193,8 @@ export function EmailImportDialog({
             sender: parsedEml.sender,
             body: parsedEml.body,
           },
-          keys
+          keys,
+          language
         );
       } else {
         const cleanedBody = cleanPastedEmailBody(bodyText);
@@ -202,7 +203,8 @@ export function EmailImportDialog({
             subject: subject.trim(),
             body: cleanedBody,
           },
-          keys
+          keys,
+          language
         );
       }
 

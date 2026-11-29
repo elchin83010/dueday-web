@@ -1,6 +1,7 @@
 import {
   normalizePlanCategory,
   normalizePlanUrgency,
+  type AppLanguage,
   type ParsedSyllabus,
   type PriorityLevel,
   type ScheduleItem,
@@ -113,10 +114,18 @@ export function fileToBase64(file: File): Promise<string> {
   });
 }
 
+function formatTargetLanguageLabel(targetLanguage: AppLanguage): string {
+  if (targetLanguage === 'ru') return 'Russian (на русском языке)';
+  if (targetLanguage === 'tr') return 'Turkish (Türkçe olarak)';
+  return 'English';
+}
+
 export function buildEmailBatchPrompt(
   candidates: EmailCandidateInput[],
+  targetLanguage: AppLanguage = 'en',
   todayStr: string = getTodayIso()
 ): string {
+  const langLabel = formatTargetLanguageLabel(targetLanguage);
   const emailsBlock = candidates
     .map(
       (c, index) => `--- EMAIL #${index + 1} ---
@@ -133,7 +142,7 @@ Emails may be forwarded from Outlook/LMS, so look for the real sender and core t
 If two emails are duplicates of the same event (e.g., with FW: or RE:), include it only ONCE.
 
 STRICT RULES:
-- Write "summary" and "deliverable" ONLY in English, regardless of the email's language or any other language.
+- Write "summary" and "deliverable" ONLY in ${langLabel}, regardless of the email's language or any other language.
 - Do NOT translate course names or course codes (keep original names and codes such as CMPE 101, MATH 102, etc.).
 - NEVER invent, guess, or assume a missing date (never default to today's date). If an exact calendar date cannot be determined from the email, set "deadline_date": null and "deadline_display": "".
 - For "priority", use ONLY "HIGH" or "MEDIUM".
@@ -147,18 +156,20 @@ If none of the emails contain deadlines, return an empty array: []
 Format of each array item:
 {
   "email_index": 1,
-  "summary": "Course name/code and concise 1-sentence task summary in English",
+  "summary": "Course name/code and concise 1-sentence task summary in ${langLabel}",
   "deadline_display": "DD.MM.YYYY, HH:mm or DD.MM.YYYY (or \\"\\" if exact date is not specified)",
   "deadline_date": "YYYY-MM-DD (or null if exact date cannot be determined)",
-  "deliverable": "What exactly to submit and where in English (concisely)",
+  "deliverable": "What exactly to submit and where in ${langLabel} (concisely)",
   "priority": "HIGH or MEDIUM"
 }`;
 }
 
 export function buildEmailTextPrompt(
   params: { subject?: string; sender?: string; body: string },
+  targetLanguage: AppLanguage = 'en',
   todayStr: string = getTodayIso()
 ): string {
+  const langLabel = formatTargetLanguageLabel(targetLanguage);
   const emailBlock = `--- EMAIL #1 ---
 Subject: ${params.subject?.trim() || '(No subject)'}
 Sender: ${params.sender?.trim() || '(Unknown sender)'}
@@ -171,7 +182,7 @@ Emails may be forwarded from Outlook/LMS, so look for the real sender and core t
 If the email mentions duplicate references to the same event (e.g., with FW: or RE:), include it only ONCE.
 
 STRICT RULES:
-- Write "summary" and "deliverable" ONLY in English, regardless of the email's language or any other language.
+- Write "summary" and "deliverable" ONLY in ${langLabel}, regardless of the email's language or any other language.
 - Do NOT translate course names or course codes (keep original names and codes such as CMPE 101, MATH 102, etc.).
 - NEVER invent, guess, or assume a missing date (never default to today's date). If an exact calendar date cannot be determined from the email, set "deadline_date": null and "deadline_display": "".
 - For "priority", use ONLY "HIGH" or "MEDIUM".
@@ -185,22 +196,26 @@ If the email does not contain any deadlines, return an empty array: []
 Format of each array item:
 {
   "email_index": 1,
-  "summary": "Course name/code and concise 1-sentence task summary in English",
+  "summary": "Course name/code and concise 1-sentence task summary in ${langLabel}",
   "deadline_display": "DD.MM.YYYY, HH:mm or DD.MM.YYYY (or \\"\\" if exact date is not specified)",
   "deadline_date": "YYYY-MM-DD (or null if exact date cannot be determined)",
-  "deliverable": "What exactly to submit and where in English (concisely)",
+  "deliverable": "What exactly to submit and where in ${langLabel} (concisely)",
   "priority": "HIGH or MEDIUM"
 }`;
 }
 
-export function buildEmailImagePrompt(todayStr: string = getTodayIso()): string {
+export function buildEmailImagePrompt(
+  targetLanguage: AppLanguage = 'en',
+  todayStr: string = getTodayIso()
+): string {
+  const langLabel = formatTargetLanguageLabel(targetLanguage);
   return `You are a personal university student assistant. Today's date: ${todayStr}.
 Analyze the provided email screenshot or image and find deadlines, assignments, exam/quiz/lab dates, or important submissions.
 Emails may be forwarded from Outlook/LMS, so look for the real sender and core task in the screenshot.
 If the same event appears multiple times (e.g., FW:/RE:), include it only ONCE.
 
 STRICT RULES:
-- Write "summary" and "deliverable" ONLY in English, regardless of the email's language or any other language.
+- Write "summary" and "deliverable" ONLY in ${langLabel}, regardless of the email's language or any other language.
 - Do NOT translate course names or course codes (keep original names and codes such as CMPE 101, MATH 102, etc.).
 - NEVER invent, guess, or assume a missing date (never default to today's date). If an exact calendar date cannot be determined from the screenshot, set "deadline_date": null and "deadline_display": "".
 - For "priority", use ONLY "HIGH" or "MEDIUM".
@@ -212,10 +227,10 @@ If the image does not contain any deadlines, return an empty array: []
 Format of each array item:
 {
   "email_index": 1,
-  "summary": "Course name/code and concise 1-sentence task summary in English",
+  "summary": "Course name/code and concise 1-sentence task summary in ${langLabel}",
   "deadline_display": "DD.MM.YYYY, HH:mm or DD.MM.YYYY (or \\"\\" if exact date is not specified)",
   "deadline_date": "YYYY-MM-DD (or null if exact date cannot be determined)",
-  "deliverable": "What exactly to submit and where in English (concisely)",
+  "deliverable": "What exactly to submit and where in ${langLabel} (concisely)",
   "priority": "HIGH or MEDIUM"
 }`;
 }
@@ -250,7 +265,8 @@ export function parseAiEmailJsonList(rawText: string): ParsedEmailDeadline[] | n
   }
 }
 
-export function buildSchedulePrompt(): string {
+export function buildSchedulePrompt(targetLanguage: AppLanguage = 'en'): string {
+  const langLabel = formatTargetLanguageLabel(targetLanguage);
   return `Recognize the academic class schedule from the provided image or PDF document.
 Extract all classes by day of the week.
 Day of week mapping (dayOfWeek):
@@ -264,7 +280,7 @@ Day of week mapping (dayOfWeek):
 
 RULES:
 - Do NOT translate course names, course codes, or room codes; keep them exactly as written in the document.
-- Write any descriptive notes or labels (only if needed) ONLY in English, regardless of the document language.
+- Write any descriptive notes or labels (only if needed) ONLY in ${langLabel}, regardless of the document language.
 - If classroom or time is not specified, fill in what is available or leave an empty string "".
 
 Return the response STRICTLY as a JSON array of objects (no extra text or markdown):
@@ -278,14 +294,18 @@ Return the response STRICTLY as a JSON array of objects (no extra text or markdo
 ]`;
 }
 
-export function buildSyllabusPrompt(todayStr: string = getTodayIso()): string {
+export function buildSyllabusPrompt(
+  targetLanguage: AppLanguage = 'en',
+  todayStr: string = getTodayIso()
+): string {
+  const langLabel = formatTargetLanguageLabel(targetLanguage);
   return `You are an accurate academic syllabus extractor. Today's date is ${todayStr}.
 Analyze ONLY the provided syllabus document (PDF or image) and extract factual details.
 
 STRICT RULES:
 1. NEVER invent, guess, or assume missing facts. If a field is NOT explicitly written in the file, leave it empty ("") or null (or [] for lists).
 2. Do NOT infer default weeks (like 14), default attendance percentages (like 70%), or exact calendar dates if they are not explicitly written in the document.
-3. Write "attendance_rule_text", "deliverable", "title", and "grade_components[].name" ONLY in English, regardless of the syllabus language. Do NOT translate course names or course codes in "subject_name" — keep original course names and codes.
+3. Write "attendance_rule_text", "deliverable", "title", and "grade_components[].name" ONLY in ${langLabel}, regardless of the syllabus language. Do NOT translate course names or course codes in "subject_name" — keep original course names and codes.
 4. For EVERY extracted value or list item, copy a short EXACT verbatim quote from the syllabus into the matching quote field (in the syllabus's original language, NOT translated). If the field is empty/null, leave its quote as "".
 5. Do NOT extract weekly lecture topics, weekly schedule items, readings, homework, quizzes, projects, or routine assignments into "deadlines". Include in "deadlines" ONLY exams (e.g., Midterm, Final, Makeup/Resit Exam) that have an EXACT calendar date explicitly written in the syllabus ("YYYY-MM-DD"). If an exam has no exact calendar date, omit it completely (or set "deadlines": [] if none exist). NEVER invent or guess dates.
 6. For "priority", use ONLY "HIGH" or "MEDIUM".
@@ -299,19 +319,19 @@ Return STRICTLY one JSON object (no markdown or commentary) in this exact schema
   "hours_per_week": null,
   "hours_quote": "Exact short quote or \\"\\"",
   "min_attendance_percent": null,
-  "attendance_rule_text": "Exact attendance rule summary in English if present, else \\"\\"",
+  "attendance_rule_text": "Exact attendance rule summary in ${langLabel} if present, else \\"\\"",
   "attendance_quote": "Exact short quote or \\"\\"",
   "grade_components": [
     {
-      "name": "Component name in English",
+      "name": "Component name in ${langLabel}",
       "weight_percent": 30,
       "quote": "Exact short quote"
     }
   ],
   "deadlines": [
     {
-      "title": "Exam title in English (only if an exact calendar date is stated)",
-      "deliverable": "Exam format or details in English (or \\"\\")",
+      "title": "Exam title in ${langLabel} (only if an exact calendar date is stated)",
+      "deliverable": "Exam format or details in ${langLabel} (or \\"\\")",
       "date": "YYYY-MM-DD",
       "date_display": "DD.MM.YYYY",
       "priority": "HIGH or MEDIUM",
@@ -577,11 +597,12 @@ async function callGeminiWithDocument(
 
 export async function analyzeEmailBatch(
   candidates: EmailCandidateInput[],
-  rawKeys: string
+  rawKeys: string,
+  targetLanguage: AppLanguage = 'en'
 ): Promise<ParsedEmailDeadline[]> {
   if (candidates.length === 0) return [];
   const text = await callGeminiParts(
-    [{ text: buildEmailBatchPrompt(candidates) }],
+    [{ text: buildEmailBatchPrompt(candidates, targetLanguage) }],
     rawKeys
   );
   const parsed = parseAiEmailJsonList(text);
@@ -595,9 +616,13 @@ export async function analyzeEmailBatch(
 
 export async function analyzeEmailText(
   params: { subject?: string; sender?: string; body: string },
-  rawKeys: string
+  rawKeys: string,
+  targetLanguage: AppLanguage = 'en'
 ): Promise<ParsedEmailDeadline[]> {
-  const text = await callGeminiParts([{ text: buildEmailTextPrompt(params) }], rawKeys);
+  const text = await callGeminiParts(
+    [{ text: buildEmailTextPrompt(params, targetLanguage) }],
+    rawKeys
+  );
   const parsed = parseAiEmailJsonList(text);
   if (!parsed) {
     throw new GeminiError('INVALID_JSON', 'Invalid email JSON', {
@@ -609,12 +634,13 @@ export async function analyzeEmailText(
 
 export async function analyzeEmailImageFile(
   file: File,
-  rawKeys: string
+  rawKeys: string,
+  targetLanguage: AppLanguage = 'en'
 ): Promise<ParsedEmailDeadline[]> {
   const mimeType = inferDocumentMimeType(file, 'image/jpeg');
   const base64Data = await fileToBase64(file);
   const text = await callGeminiWithDocument(
-    buildEmailImagePrompt(),
+    buildEmailImagePrompt(targetLanguage),
     base64Data,
     mimeType,
     rawKeys
@@ -630,12 +656,13 @@ export async function analyzeEmailImageFile(
 
 export async function recognizeScheduleFromFile(
   file: File,
-  rawKeys: string
+  rawKeys: string,
+  targetLanguage: AppLanguage = 'en'
 ): Promise<Array<Omit<ScheduleItem, 'id'>>> {
   const mimeType = inferDocumentMimeType(file, 'image/jpeg');
   const base64Data = await fileToBase64(file);
   const text = await callGeminiWithDocument(
-    buildSchedulePrompt(),
+    buildSchedulePrompt(targetLanguage),
     base64Data,
     mimeType,
     rawKeys
@@ -651,12 +678,13 @@ export async function recognizeScheduleFromFile(
 
 export async function analyzeSyllabusFile(
   file: File,
-  rawKeys: string
+  rawKeys: string,
+  targetLanguage: AppLanguage = 'en'
 ): Promise<ParsedSyllabus> {
   const mimeType = inferDocumentMimeType(file, 'application/pdf');
   const base64Data = await fileToBase64(file);
   const text = await callGeminiWithDocument(
-    buildSyllabusPrompt(),
+    buildSyllabusPrompt(targetLanguage),
     base64Data,
     mimeType,
     rawKeys

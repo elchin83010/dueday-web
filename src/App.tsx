@@ -65,7 +65,7 @@ type PendingGeminiTransfer =
   | { kind: 'SCHEDULE'; file: File };
 
 function DueDayApp() {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const { resolvedTheme, toggleQuickTheme } = useTheme();
 
   const [currentScreen, setCurrentScreen] = useState<AppScreen>(() =>
@@ -238,7 +238,7 @@ function DueDayApp() {
         if (nextPending.file.size > MAX_GEMINI_FILE_BYTES) {
           throw new Error(t('syllabus_error_file_too_large'));
         }
-        const parsed = await analyzeSyllabusFile(nextPending.file, keys);
+        const parsed = await analyzeSyllabusFile(nextPending.file, keys, language);
         const editable = toEditableSyllabusResult(parsed, targetId * 1000);
         processingSyllabusRef.current = false;
         setSyllabusFiles((prev) =>
@@ -258,7 +258,7 @@ function DueDayApp() {
         );
       }
     })();
-  }, [showSyllabusDialog, syllabusFiles, formatGeminiError, t]);
+  }, [showSyllabusDialog, syllabusFiles, formatGeminiError, language, t]);
 
   const ensureGeminiKeysOrWarn = (): boolean => {
     if (!getGeminiApiKeys().trim()) {
@@ -336,7 +336,7 @@ function DueDayApp() {
 
     setIsRecognizingSchedule(true);
     try {
-      const items = await recognizeScheduleFromFile(transfer.file, keys);
+      const items = await recognizeScheduleFromFile(transfer.file, keys, language);
       if (items.length === 0) {
         showSnackbar(t('snackbar_gemini_no_classes'));
       } else {

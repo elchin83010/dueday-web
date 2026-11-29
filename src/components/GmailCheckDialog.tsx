@@ -58,7 +58,7 @@ export function GmailCheckDialog({
   onDismiss,
   onShowMessage,
 }: GmailCheckDialogProps) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const [phase, setPhase] = useState<CheckPhase>('CONFIRM');
   const [errorText, setErrorText] = useState<string>('');
   const [partialErrorText, setPartialErrorText] = useState<string>('');
@@ -166,7 +166,7 @@ export function GmailCheckDialog({
       setPhase('ANALYZING');
       const analysis = await runBatchedGeminiEmailAnalysis({
         candidates: fetched.candidates,
-        analyzeBatch: (batch) => analyzeEmailBatch(batch, geminiKeys),
+        analyzeBatch: (batch) => analyzeEmailBatch(batch, geminiKeys, language),
         onBatchSucceeded: (ids) => dbApi.markProcessedEmails(ids),
         onBatchProgress: (current, total) => setBatchProgress({ current, total }),
       });

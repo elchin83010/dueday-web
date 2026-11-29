@@ -91,14 +91,14 @@ const EN = {
   error_gemini_schedule_max_attempts: 'Exceeded maximum attempts to recognize schedule.',
   gemini_privacy_warning_title: 'Send data to Google Gemini?',
   gemini_privacy_warning_body:
-    'The selected email or file will be sent directly from your browser to Google Gemini API (model gemini-3.5-flash-lite) for analysis. On a free Gemini API key, Google may use submitted content to improve its services. Results return in English for review before saving. Your Debts section is never sent.',
+    'The selected email or file will be sent directly from your browser to Google Gemini API (model gemini-3.5-flash-lite) for analysis. On a free Gemini API key, Google may use submitted content to improve its services. Results return in the app language for review before saving. Your Debts section is never sent.',
   btn_send_to_gemini: 'Send & analyze',
 
   // Deadlines from Email
   btn_from_email: 'From email',
   email_import_title: 'Deadlines from email',
   email_import_desc:
-    'Paste email text, or upload an email screenshot or .eml file. Gemini extracts deadlines in English without inventing missing dates.',
+    'Paste email text, or upload an email screenshot or .eml file. Gemini extracts deadlines in the app language without inventing missing dates.',
   email_input_tab_text: 'Paste text',
   email_input_tab_file: 'Screenshot / .eml',
   label_email_subject_optional: 'Email subject (optional)',
@@ -149,7 +149,7 @@ const EN = {
 
   // Settings
   settings_language_title: 'App language',
-  settings_language_desc: 'Applies to the interface and formatted dates.',
+  settings_language_desc: 'Applies to the interface, formatted dates, and AI results.',
   lang_en: 'EN',
   lang_ru: 'RU',
   lang_tr: 'TR',
@@ -643,13 +643,13 @@ const RU: Record<TranslationKey, string> = {
   error_gemini_schedule_max_attempts: 'Превышено максимальное число попыток распознавания расписания.',
   gemini_privacy_warning_title: 'Отправить данные в Google Gemini?',
   gemini_privacy_warning_body:
-    'Выбранное письмо или файл будет отправлен напрямую из браузера в Google Gemini API (модель gemini-3.5-flash-lite) для анализа. На бесплатном ключе Google может использовать отправленные данные для улучшения сервисов. Результат вернётся на английском для проверки перед сохранением. Раздел долгов никогда не отправляется.',
+    'Выбранное письмо или файл будет отправлен напрямую из браузера в Google Gemini API (модель gemini-3.5-flash-lite) для анализа. На бесплатном ключе Google может использовать отправленные данные для улучшения сервисов. Результат вернётся на языке приложения для проверки перед сохранением. Раздел долгов никогда не отправляется.',
   btn_send_to_gemini: 'Отправить и распознать',
 
   btn_from_email: 'Из письма',
   email_import_title: 'Дедлайны из письма',
   email_import_desc:
-    'Вставьте текст письма или загрузите скриншот / файл .eml. Gemini извлечёт дедлайны на английском и не будет выдумывать отсутствующие даты.',
+    'Вставьте текст письма или загрузите скриншот / файл .eml. Gemini извлечёт дедлайны на языке приложения и не будет выдумывать отсутствующие даты.',
   email_input_tab_text: 'Текст письма',
   email_input_tab_file: 'Скриншот / .eml',
   label_email_subject_optional: 'Тема письма (необязательно)',
@@ -698,7 +698,7 @@ const RU: Record<TranslationKey, string> = {
     'Проверка Gmail в режиме тестирования: обратитесь на почту elchinbrave83010@gmail.com, чтобы получить доступ к тестированию, и после этого сможете войти.',
 
   settings_language_title: 'Язык приложения',
-  settings_language_desc: 'Применяется к интерфейсу и формату дат.',
+  settings_language_desc: 'Применяется к интерфейсу, формату дат и результатам ИИ.',
   lang_en: 'EN',
   lang_ru: 'RU',
   lang_tr: 'TR',
@@ -1176,13 +1176,13 @@ const TR: Record<TranslationKey, string> = {
   error_gemini_schedule_max_attempts: 'Ders programını tanıma deneme sınırı aşıldı.',
   gemini_privacy_warning_title: "Veriler Google Gemini'ye gönderilsin mi?",
   gemini_privacy_warning_body:
-    'Seçilen e-posta veya dosya analiz için tarayıcınızdan doğrudan Google Gemini API (gemini-3.5-flash-lite) servisine gönderilir. Ücretsiz Gemini API anahtarında Google gönderilen içeriği hizmetlerini geliştirmek için kullanabilir. Sonuçlar İngilizce döner ve kaydetmeden önce kontrol edilir. Borçlar bölümü asla gönderilmez.',
+    'Seçilen e-posta veya dosya analiz için tarayıcınızdan doğrudan Google Gemini API (gemini-3.5-flash-lite) servisine gönderilir. Ücretsiz Gemini API anahtarında Google gönderilen içeriği hizmetlerini geliştirmek için kullanabilir. Sonuçlar uygulama dilinde döner ve kaydetmeden önce kontrol edilir. Borçlar bölümü asla gönderilmez.',
   btn_send_to_gemini: 'Gönder ve analiz et',
 
   btn_from_email: 'E-postadan',
   email_import_title: 'E-postadan son teslimler',
   email_import_desc:
-    'E-posta metnini yapıştırın veya ekran görüntüsü / .eml dosyası yükleyin. Gemini tarih uydurmadan İngilizce olarak son teslimleri çıkarır.',
+    'E-posta metnini yapıştırın veya ekran görüntüsü / .eml dosyası yükleyin. Gemini tarih uydurmadan uygulama dilinde son teslimleri çıkarır.',
   email_input_tab_text: 'Metin yapıştır',
   email_input_tab_file: 'Ekran görüntüsü / .eml',
   label_email_subject_optional: 'E-posta konusu (isteğe bağlı)',
@@ -1232,7 +1232,7 @@ const TR: Record<TranslationKey, string> = {
     'Gmail kontrolü test modundadır: test erişimi almak için elchinbrave83010@gmail.com adresine yazın, ardından giriş yapabilirsiniz.',
 
   settings_language_title: 'Uygulama dili',
-  settings_language_desc: 'Arayüz ve tarih biçimleri için geçerlidir.',
+  settings_language_desc: 'Arayüz, tarih biçimleri ve yapay zeka sonuçları için geçerlidir.',
   lang_en: 'EN',
   lang_ru: 'RU',
   lang_tr: 'TR',
