@@ -124,19 +124,21 @@ const EN = {
 
   // Check Gmail (GIS + Gmail API readonly)
   btn_check_gmail: 'Check Gmail',
-  gmail_check_title: 'Check Gmail (last 2 days)',
+  gmail_check_title: 'Check Gmail (last 14 days)',
   gmail_privacy_warning_body:
-    'DueDay will request read-only Gmail access (gmail.readonly) via Google Identity Services.\n\n• Your OAuth token is kept in browser memory only (never saved to storage or backups).\n• Only unread emails from the last 2 days are read; emails in Gmail are NEVER modified or marked as read.\n• Filtered deadline-related emails are sent directly to Google Gemini API (gemini-3.5-flash-lite). On a free API key, Google may use submitted content to improve its services.\n• Results are shown for review before saving. Your Debts section is never sent.',
+    'DueDay will request read-only Gmail access (gmail.readonly) via Google Identity Services.\n\n• Your OAuth token is kept in browser memory only (never saved to storage or backups).\n• Both read and unread emails from the last 14 days (up to 40) are checked; emails in Gmail are NEVER modified or marked as read.\n• Already processed email IDs are skipped locally. If AI analysis fails, those emails are NOT marked processed and will be retried next time.\n• Filtered deadline-related emails are sent in batches (up to 10) directly to Google Gemini API (gemini-3.5-flash-lite). On a free API key, Google may use submitted content to improve its services.\n• Results are shown for review before saving. Your Debts section is never sent.',
   gmail_session_active_hint: 'Active read-only Gmail session in memory',
   gmail_switch_account: 'Switch account',
   gmail_status_authorizing: 'Authorizing Gmail (read-only)...',
-  gmail_status_fetching: 'Reading unread emails from the last 2 days...',
+  gmail_status_fetching: 'Reading emails from the last 14 days...',
   gmail_status_analyzing: 'Analyzing deadline candidates with Gemini...',
   gmail_review_title: 'Gmail check results ({0})',
   gmail_review_summary:
-    'Unread checked (2 days): {0} · Filtered candidates: {1} · Found by Gemini: {2}',
+    'Checked (14d): {0} · Skipped processed: {1} · Candidates: {2} · Found by Gemini: {3}',
+  gmail_partial_batch_error:
+    'Processed {0}/{1} AI batches before error: {2}. Unprocessed emails were NOT marked processed — run Check Gmail again to retry.',
   gmail_readonly_note: 'Read-only access: your Gmail messages were not modified or marked as read.',
-  gmail_review_empty: 'No new deadlines found in unread emails from the last 2 days.',
+  gmail_review_empty: 'No new deadlines found in emails from the last 14 days.',
   gmail_error_gis_load: 'Failed to load Google Sign-In script. Check your internet connection.',
   gmail_error_auth_cancelled: 'Gmail authorization was cancelled.',
   gmail_error_auth_failed: 'Gmail authorization failed: {0}',
@@ -201,10 +203,10 @@ const EN = {
     'All your deadlines, schedule, attendance, grades, notes/plans, quick links, and debts are stored locally in your browser (IndexedDB). Your Gemini API key is stored only in browser local storage and is never included in code or JSON exports.\n\nImportant: clearing browser data, uninstalling the browser, or OS storage cleanup will permanently erase your data. Make regular JSON backups in Settings.',
   privacy_gemini_title: 'Google Gemini API (optional AI analysis)',
   privacy_gemini_body:
-    'Email texts, screenshots, .eml files, filtered unread Gmail messages, syllabi, schedule PDFs/photos, and text entered into AI Brain Dump are sent directly from your browser to Google Gemini API (gemini-3.5-flash-lite) only when you start analysis.\n\nWhen you test your Gemini API key in the setup guide, DueDay sends a lightweight key-check request to generativelanguage.googleapis.com. If your browser supports voice dictation for Brain Dump, browser speech recognition may process audio via your browser vendor.\n\nOn a free Gemini API key, Google may use submitted content to improve its services. Avoid sending sensitive personal data on a free key. Your Debts section is never sent to Gemini.',
+    'Email texts, screenshots, .eml files, filtered Gmail messages (last 14 days), syllabi, schedule PDFs/photos, and text entered into AI Brain Dump are sent directly from your browser to Google Gemini API (gemini-3.5-flash-lite) only when you start analysis.\n\nWhen you test your Gemini API key in the setup guide, DueDay sends a lightweight key-check request to generativelanguage.googleapis.com. If your browser supports voice dictation for Brain Dump, browser speech recognition may process audio via your browser vendor.\n\nOn a free Gemini API key, Google may use submitted content to improve its services. Avoid sending sensitive personal data on a free key. Your Debts section is never sent to Gemini.',
   privacy_gmail_title: 'Check Gmail (optional, read-only)',
   privacy_gmail_body:
-    'When you click "Check Gmail", DueDay loads Google Identity Services (accounts.google.com) on demand and requests strictly read-only access (gmail.readonly) with no backend server and no client secret.\n\n• The OAuth access token is kept only in browser RAM (memory) and is cleared when you close or reload the tab — it is never saved to localStorage, IndexedDB, or JSON backups.\n• Only unread emails from the last 2 days (up to 15) are read; Gmail messages are NEVER modified or marked as read.\n• Local spam and keyword filters select only potential deadline emails before sending them to Gemini for review.',
+    'When you click "Check Gmail", DueDay loads Google Identity Services (accounts.google.com) on demand and requests strictly read-only access (gmail.readonly) with no backend server and no client secret.\n\n• The OAuth access token is kept only in browser RAM (memory) and is cleared when you close or reload the tab — it is never saved to localStorage, IndexedDB, or JSON backups.\n• Both read and unread emails from the last 14 days (up to 40 per check) are scanned; Gmail messages are NEVER modified or marked as read.\n• Already processed email IDs are skipped locally (if AI fails, those emails stay unmarked for retry). Local spam and keyword filters select only potential deadline emails before sending batched requests to Gemini.',
   privacy_github_title: 'GitHub Pages hosting',
   privacy_github_body:
     'This static site is hosted on GitHub Pages. When you load the page, GitHub may record standard server logs including visitor IP addresses.',
@@ -672,19 +674,21 @@ const RU: Record<TranslationKey, string> = {
   snackbar_email_file_unsupported: 'Неподдерживаемый файл. Выберите скриншот (изображение) или .eml.',
 
   btn_check_gmail: 'Проверить Gmail',
-  gmail_check_title: 'Проверить Gmail (за 2 дня)',
+  gmail_check_title: 'Проверить Gmail (за 14 дней)',
   gmail_privacy_warning_body:
-    'DueDay запросит доступ к Gmail только на чтение (gmail.readonly) через Google Identity Services.\n\n• Токен доступа хранится только в оперативной памяти вкладки (никогда не сохраняется в хранилище и бэкапах).\n• Читаются только непрочитанные письма за последние 2 дня; письма в Gmail НЕ изменяются и не помечаются прочитанными.\n• Отфильтрованные письма с признаками дедлайнов отправляются напрямую в Google Gemini API (gemini-3.5-flash-lite). На бесплатном ключе Google может использовать отправленные данные для улучшения сервисов.\n• Результаты показываются для проверки перед сохранением. Раздел «Долги» никогда не отправляется.',
+    'DueDay запросит доступ к Gmail только на чтение (gmail.readonly) через Google Identity Services.\n\n• Токен доступа хранится только в оперативной памяти вкладки (никогда не сохраняется в хранилище и бэкапах).\n• Проверяются прочитанные и непрочитанные письма за последние 14 дней (до 40 шт.); письма в Gmail НЕ изменяются и не помечаются прочитанными.\n• Уже обработанные письма пропускаются по ID. При ошибке ИИ письма НЕ помечаются обработанными и проверятся снова в следующий раз.\n• Отфильтрованные кандидаты отправляются пакетами (до 10) напрямую в Google Gemini API (gemini-3.5-flash-lite). На бесплатном ключе Google может использовать отправленные данные для улучшения сервисов.\n• Результаты показываются для проверки перед сохранением. Раздел «Долги» никогда не отправляется.',
   gmail_session_active_hint: 'Активна сессия Gmail в памяти вкладки (только чтение)',
   gmail_switch_account: 'Сменить аккаунт',
   gmail_status_authorizing: 'Авторизация в Gmail (только чтение)...',
-  gmail_status_fetching: 'Читаем непрочитанные письма за 2 дня...',
+  gmail_status_fetching: 'Читаем письма за последние 14 дней...',
   gmail_status_analyzing: 'Анализируем письма-кандидаты через Gemini...',
   gmail_review_title: 'Результаты проверки Gmail ({0})',
   gmail_review_summary:
-    'Непрочитанных за 2 дня: {0} · Кандидатов по фильтрам: {1} · Найдено Gemini: {2}',
+    'Проверено (14 дн.): {0} · Пропущено обработанных: {1} · Кандидатов: {2} · Найдено Gemini: {3}',
+  gmail_partial_batch_error:
+    'Обработано пакетов ИИ: {0} из {1}, затем ошибка: {2}. Необработанные письма НЕ помечены — нажмите «Проверить Gmail» снова для повтора.',
   gmail_readonly_note: 'Режим только чтения: письма в Gmail не изменялись и не помечались прочитанными.',
-  gmail_review_empty: 'В непрочитанных письмах за последние 2 дня новых дедлайнов не найдено.',
+  gmail_review_empty: 'В письмах за последние 14 дней новых дедлайнов не найдено.',
   gmail_error_gis_load: 'Не удалось загрузить Google Identity Services. Проверьте подключение к интернету.',
   gmail_error_auth_cancelled: 'Авторизация Gmail отменена.',
   gmail_error_auth_failed: 'Ошибка авторизации Gmail: {0}',
@@ -746,10 +750,10 @@ const RU: Record<TranslationKey, string> = {
     'Все дедлайны, расписание, посещаемость, оценки, заметки/планы, ссылки и долги хранятся только в вашем браузере (IndexedDB). Ключ Gemini API хранится локально в браузере, не попадает в код и не включается в JSON-экспорт.\n\nВажно: при очистке данных браузера, удалении браузера или очистке хранилища системой все данные пропадут — регулярно делайте экспорт JSON в Настройках.',
   privacy_gemini_title: 'Google Gemini API (анализ по вашему запросу)',
   privacy_gemini_body:
-    'Тексты писем, скриншоты, файлы .eml, отфильтрованные непрочитанные письма из Gmail, силлабусы, расписание (PDF/фото) и текст из «AI-слива мыслей» отправляются напрямую из браузера в Google Gemini API (gemini-3.5-flash-lite) только после вашего запуска.\n\nПри проверке ключа в инструкции запуска отправляется лёгкий запрос проверки к generativelanguage.googleapis.com. Если браузер поддерживает диктовку для «Слива мыслей», распознавание речи может обрабатываться сервисом вашего браузера.\n\nНа бесплатном API-ключе Google может использовать отправленные данные для улучшения своих сервисов. Не отправляйте конфиденциальные личные документы на бесплатном ключе. Раздел «Долги» никогда не отправляется в Gemini.',
+    'Тексты писем, скриншоты, файлы .eml, отфильтрованные письма из Gmail (за 14 дней), силлабусы, расписание (PDF/фото) и текст из «AI-слива мыслей» отправляются напрямую из браузера в Google Gemini API (gemini-3.5-flash-lite) только после вашего запуска.\n\nПри проверке ключа в инструкции запуска отправляется лёгкий запрос проверки к generativelanguage.googleapis.com. Если браузер поддерживает диктовку для «Слива мыслей», распознавание речи может обрабатываться сервисом вашего браузера.\n\nНа бесплатном API-ключе Google может использовать отправленные данные для улучшения своих сервисов. Не отправляйте конфиденциальные личные документы на бесплатном ключе. Раздел «Долги» никогда не отправляется в Gemini.',
   privacy_gmail_title: 'Проверка Gmail (по желанию, только чтение)',
   privacy_gmail_body:
-    'При нажатии «Проверить Gmail» скрипт Google Identity Services (accounts.google.com) загружается по запросу и запрашивает доступ строго только на чтение (gmail.readonly), без собственного сервера и без client secret.\n\n• Токен OAuth хранится только в оперативной памяти браузера и исчезает при закрытии/перезагрузке вкладки — он не записывается в localStorage, IndexedDB или JSON-бэкапы.\n• Читаются только непрочитанные письма за последние 2 дня (до 15 шт.); письма в Gmail НЕ изменяются и не помечаются прочитанными.\n• Локальные фильтры спама и ключевых слов отбирают только кандидатов с дедлайнами перед отправкой в Gemini.',
+    'При нажатии «Проверить Gmail» скрипт Google Identity Services (accounts.google.com) загружается по запросу и запрашивает доступ строго только на чтение (gmail.readonly), без собственного сервера и без client secret.\n\n• Токен OAuth хранится только в оперативной памяти браузера и исчезает при закрытии/перезагрузке вкладки — он не записывается в localStorage, IndexedDB или JSON-бэкапы.\n• Проверяются прочитанные и непрочитанные письма за последние 14 дней (до 40 за запуск); письма в Gmail НЕ изменяются и не помечаются прочитанными.\n• Уже обработанные письма пропускаются по ID (при ошибке ИИ письма не помечаются и повторятся при следующей проверке). Локальные фильтры спама и ключевых слов отбирают только кандидатов перед пакетной отправкой в Gemini.',
   privacy_github_title: 'Хостинг на GitHub Pages',
   privacy_github_body:
     'Сайт размещён на GitHub Pages. При открытии сайта GitHub может записывать технические логи, включая IP-адреса посетителей.',
@@ -1203,20 +1207,22 @@ const TR: Record<TranslationKey, string> = {
   snackbar_email_file_unsupported: 'Desteklenmeyen dosya türü. Bir görüntü veya .eml dosyası seçin.',
 
   btn_check_gmail: "Gmail'i kontrol et",
-  gmail_check_title: "Gmail'i kontrol et (son 2 gün)",
+  gmail_check_title: "Gmail'i kontrol et (son 14 gün)",
   gmail_privacy_warning_body:
-    "DueDay, Google Identity Services aracılığıyla yalnızca okuma izniyle (gmail.readonly) Gmail erişimi isteyecektir.\n\n• OAuth erişim belirteci yalnızca tarayıcı belleğinde (RAM) tutulur; depolamaya veya yedeklere kaydedilmez.\n• Yalnızca son 2 gündeki okunmamış e-postalar okunur; Gmail mesajları ASLA değiştirilmez veya okundu olarak işaretlenmez.\n• Filtrelenen son teslim adayları doğrudan Google Gemini API'ye (gemini-3.5-flash-lite) gönderilir. Ücretsiz anahtarda Google gönderilen içeriği hizmetlerini geliştirmek için kullanabilir.\n• Sonuçlar kaydetmeden önce incelemeniz için gösterilir. Borçlar bölümü asla gönderilmez.",
+    "DueDay, Google Identity Services aracılığıyla yalnızca okuma izniyle (gmail.readonly) Gmail erişimi isteyecektir.\n\n• OAuth erişim belirteci yalnızca tarayıcı belleğinde (RAM) tutulur; depolamaya veya yedeklere kaydedilmez.\n• Son 14 gündeki okunmuş ve okunmamış e-postalar (en fazla 40) taranır; Gmail mesajları ASLA değiştirilmez veya okundu olarak işaretlenmez.\n• Daha önce işlenen e-posta kimlikleri yerel olarak atlanır. Yapay zeka hatası olursa e-postalar işlenmiş sayılmaz ve sonraki kontrolde yeniden denenir.\n• Filtrelenen adaylar gruplar halinde (en fazla 10) doğrudan Google Gemini API'ye (gemini-3.5-flash-lite) gönderilir. Ücretsiz anahtarda Google gönderilen içeriği hizmetlerini geliştirmek için kullanabilir.\n• Sonuçlar kaydetmeden önce incelemeniz için gösterilir. Borçlar bölümü asla gönderilmez.",
   gmail_session_active_hint: 'Bellekte etkin salt okunur Gmail oturumu',
   gmail_switch_account: 'Hesap değiştir',
   gmail_status_authorizing: 'Gmail yetkilendiriliyor (salt okunur)...',
-  gmail_status_fetching: 'Son 2 gündeki okunmamış e-postalar okunuyor...',
+  gmail_status_fetching: 'Son 14 gündeki e-postalar okunuyor...',
   gmail_status_analyzing: 'Aday e-postalar Gemini ile analiz ediliyor...',
   gmail_review_title: 'Gmail kontrol sonuçları ({0})',
   gmail_review_summary:
-    'Kontrol edilen okunmamış (2 gün): {0} · Filtrelenen aday: {1} · Gemini bulduğu: {2}',
+    'Kontrol edilen (14 gün): {0} · İşlenmiş atlanan: {1} · Aday: {2} · Gemini bulduğu: {3}',
+  gmail_partial_batch_error:
+    'Hata öncesi {0}/{1} yapay zeka grubu işlendi: {2}. İşlenmeyen e-postalar işaretlenmedi — tekrar denemek için kontrolü yeniden başlatın.',
   gmail_readonly_note:
     'Salt okunur erişim: Gmail mesajlarınız değiştirilmedi ve okundu olarak işaretlenmedi.',
-  gmail_review_empty: 'Son 2 gündeki okunmamış e-postalarda yeni son teslim bulunamadı.',
+  gmail_review_empty: 'Son 14 gündeki e-postalarda yeni son teslim bulunamadı.',
   gmail_error_gis_load: 'Google Identity Services yüklenemedi. İnternet bağlantınızı kontrol edin.',
   gmail_error_auth_cancelled: 'Gmail yetkilendirmesi iptal edildi.',
   gmail_error_auth_failed: 'Gmail yetkilendirme hatası: {0}',
@@ -1278,10 +1284,10 @@ const TR: Record<TranslationKey, string> = {
     'Tüm son teslimler, ders programı, devam, notlar, planlar, bağlantılar ve borçlar yalnızca tarayıcınızda (IndexedDB) saklanır. Gemini API anahtarınız yalnızca tarayıcıda tutulur, koda eklenmez ve JSON yedeğine dahil edilmez.\n\nÖnemli: Tarayıcı verilerini temizlerseniz tüm veriler silinir. Ayarlar bölümünden düzenli olarak JSON yedeği alın.',
   privacy_gemini_title: 'Google Gemini API (isteğe bağlı analiz)',
   privacy_gemini_body:
-    "E-posta metinleri, ekran görüntüleri, .eml dosyaları, filtrelenen okunmamış Gmail mesajları, izlenceler, ders programı PDF/fotoğrafları ve AI hızlı not dökümü metni yalnızca siz başlattığınızda tarayıcınızdan doğrudan Google Gemini API'ye (gemini-3.5-flash-lite) gönderilir.\n\nKurulum rehberinde anahtar testi yaptığınızda generativelanguage.googleapis.com adresine hafif bir doğrulama isteği gönderilir. Tarayıcınız sesli girişi destekliyorsa ses tanıma tarayıcı sağlayıcınız üzerinden işlenebilir.\n\nÜcretsiz Gemini API anahtarında Google gönderilen içeriği hizmetlerini geliştirmek için kullanabilir. Borçlar bölümü asla Gemini'ye gönderilmez.",
+    "E-posta metinleri, ekran görüntüleri, .eml dosyaları, filtrelenen Gmail mesajları (son 14 gün), izlenceler, ders programı PDF/fotoğrafları ve AI hızlı not dökümü metni yalnızca siz başlattığınızda tarayıcınızdan doğrudan Google Gemini API'ye (gemini-3.5-flash-lite) gönderilir.\n\nKurulum rehberinde anahtar testi yaptığınızda generativelanguage.googleapis.com adresine hafif bir doğrulama isteği gönderilir. Tarayıcınız sesli girişi destekliyorsa ses tanıma tarayıcı sağlayıcınız üzerinden işlenebilir.\n\nÜcretsiz Gemini API anahtarında Google gönderilen içeriği hizmetlerini geliştirmek için kullanabilir. Borçlar bölümü asla Gemini'ye gönderilmez.",
   privacy_gmail_title: "Gmail'i kontrol et (isteğe bağlı, salt okunur)",
   privacy_gmail_body:
-    '"Gmail\'i kontrol et" düğmesine dokunduğunuzda DueDay, Google Identity Services (accounts.google.com) betiğini yalnızca o anda yükler ve sunucu veya client secret olmadan yalnızca okuma izni (gmail.readonly) ister.\n\n• OAuth belirteci yalnızca tarayıcı belleğinde (RAM) saklanır ve sekme kapatıldığında veya yenilendiğinde silinir; localStorage, IndexedDB veya JSON yedeklerine yazılmaz.\n• Yalnızca son 2 gündeki okunmamış e-postalar (en fazla 15) okunur; Gmail mesajları ASLA değiştirilmez veya okundu olarak işaretlenmez.\n• Yerel spam ve anahtar kelime filtreleri yalnızca son teslim adaylarını Gemini analizine gönderir.',
+    '"Gmail\'i kontrol et" düğmesine dokunduğunuzda DueDay, Google Identity Services (accounts.google.com) betiğini yalnızca o anda yükler ve sunucu veya client secret olmadan yalnızca okuma izni (gmail.readonly) ister.\n\n• OAuth belirteci yalnızca tarayıcı belleğinde (RAM) saklanır ve sekme kapatıldığında veya yenilendiğinde silinir; localStorage, IndexedDB veya JSON yedeklerine yazılmaz.\n• Son 14 gündeki okunmuş ve okunmamış e-postalar (kontrol başına en fazla 40) taranır; Gmail mesajları ASLA değiştirilmez veya okundu olarak işaretlenmez.\n• Daha önce işlenen e-posta kimlikleri yerel olarak atlanır (yapay zeka hatasında işaretlenmez ve yeniden denenir). Yerel spam ve anahtar kelime filtreleri yalnızca son teslim adaylarını gruplar halinde Gemini analizine gönderir.',
   privacy_github_title: 'GitHub Pages barındırma',
   privacy_github_body:
     'Bu statik site GitHub Pages üzerinde barındırılır. Sayfa açıldığında GitHub, ziyaretçi IP adresleri dahil standart erişim kayıtlarını tutabilir.',

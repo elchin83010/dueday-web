@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { dbApi } from '../db/database';
 import { useI18n } from '../i18n/I18nContext';
 import type { Deadline, PriorityLevel } from '../types/models';
 import {
@@ -12,10 +13,11 @@ import {
 import { analyzeEmailBatch } from '../utils/geminiClient';
 import {
   clearGmailMemoryToken,
-  fetchUnreadGmailCandidates,
+  fetchRecentGmailCandidates,
   GmailError,
   hasValidGmailMemoryToken,
   requestGmailAccessToken,
+  runBatchedGeminiEmailAnalysis,
 } from '../utils/gmailClient';
 import { getGeminiApiKeys, markFirstGeminiWarningSeen } from '../utils/settingsStorage';
 import { normalizeSubjectName } from '../utils/studyCalculations';
@@ -56,7 +58,15 @@ export function GmailCheckDialog({
   const { t } = useI18n();
   const [phase, setPhase] = useState<CheckPhase>('CONFIRM');
   const [errorText, setErrorText] = useState<string>('');
-  const [stats, setStats] = useState({ unreadChecked: 0, candidatesFound: 0 });
+  const [partialErrorText, setPartialErrorText] = useState<string>('');
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(
+    null
+  );
+  const [stats, setStats] = useState({
+    newlyInspected: 0,
+    skippedProcessed: 0,
+    candidatesFound: 0,
+  });
   const [reviewItems, setReviewItems] = useState<EditableGmailDeadline[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -118,38 +128,60 @@ export function GmailCheckDialog({
 
     markFirstGeminiWarningSeen();
     setErrorText('');
+    setPartialErrorText('');
+    setBatchProgress(null);
     setPhase('AUTHORIZING');
 
     try {
       const accessToken = await requestGmailAccessToken(forceAccountSelect);
 
       setPhase('FETCHING');
-      const { totalUnreadChecked, candidates } = await fetchUnreadGmailCandidates(accessToken, {
+      const processedIds = await dbApi.getProcessedEmailIds();
+      const fetched = await fetchRecentGmailCandidates(accessToken, processedIds, {
         noSubject: t('mail_no_subject'),
         unknownSender: t('mail_unknown_sender'),
       });
 
-      setStats({ unreadChecked: totalUnreadChecked, candidatesFound: candidates.length });
+      if (fetched.nonCandidateIds.length > 0) {
+        await dbApi.markProcessedEmails(fetched.nonCandidateIds);
+      }
 
-      if (candidates.length === 0) {
+      setStats({
+        newlyInspected: fetched.newlyInspected,
+        skippedProcessed: fetched.skippedAlreadyProcessed,
+        candidatesFound: fetched.candidates.length,
+      });
+
+      if (fetched.candidates.length === 0) {
         setReviewItems([]);
         setPhase('REVIEW');
         return;
       }
 
       setPhase('ANALYZING');
-      const parsedList = await analyzeEmailBatch(candidates, geminiKeys);
+      const analysis = await runBatchedGeminiEmailAnalysis({
+        candidates: fetched.candidates,
+        analyzeBatch: (batch) => analyzeEmailBatch(batch, geminiKeys),
+        onBatchSucceeded: (ids) => dbApi.markProcessedEmails(ids),
+        onBatchProgress: (current, total) => setBatchProgress({ current, total }),
+      });
+
+      if (analysis.failedError) {
+        setPartialErrorText(
+          t(
+            'gmail_partial_batch_error',
+            analysis.processedBatches,
+            analysis.totalBatches,
+            formatGmailError(analysis.failedError)
+          )
+        );
+      }
 
       const seenInBatchKeys = new Set<string>();
       const seenInBatchEmailIds = new Set<string>();
       const mapped: EditableGmailDeadline[] = [];
 
-      parsedList.forEach((parsed, idx) => {
-        const candidateIdx = Math.min(
-          candidates.length - 1,
-          Math.max(0, parsed.emailIndex - 1)
-        );
-        const src = candidates[candidateIdx];
+      analysis.items.forEach(({ parsed, candidate: src }, idx) => {
         const goal = parsed.summary.trim() || src.subject;
         if (!goal) return;
 
@@ -157,7 +189,7 @@ export function GmailCheckDialog({
         const resolved = resolveEmailDeadlineDate(parsed.deadlineDate, parsed.deadlineDisplay);
         const batchKey = buildSourceKey(goal, resolved.date);
 
-        // Deduplicate within the same Gemini batch
+        // Deduplicate within the same Gemini run
         if (seenInBatchKeys.has(batchKey)) return;
         if (src.id && seenInBatchEmailIds.has(`${src.id}|${batchKey}`)) return;
         seenInBatchKeys.add(batchKey);
@@ -305,7 +337,9 @@ export function GmailCheckDialog({
                   ? t('gmail_status_authorizing')
                   : phase === 'FETCHING'
                     ? t('gmail_status_fetching')
-                    : t('gmail_status_analyzing')}
+                    : batchProgress && batchProgress.total > 1
+                      ? `${t('gmail_status_analyzing')} (${batchProgress.current}/${batchProgress.total})`
+                      : t('gmail_status_analyzing')}
               </span>
             </div>
           )}
@@ -330,11 +364,17 @@ export function GmailCheckDialog({
               <div className="status-banner status-banner--neutral" style={{ fontWeight: 500 }}>
                 {t(
                   'gmail_review_summary',
-                  stats.unreadChecked,
+                  stats.newlyInspected,
+                  stats.skippedProcessed,
                   stats.candidatesFound,
                   reviewItems.length
                 )}
               </div>
+              {partialErrorText && (
+                <div className="status-banner status-banner--amber" style={{ fontWeight: 550 }}>
+                  {partialErrorText}
+                </div>
+              )}
               <p className="text-xs text-muted" style={{ margin: 0 }}>
                 {t('gmail_readonly_note')}
               </p>

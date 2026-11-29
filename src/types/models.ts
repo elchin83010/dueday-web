@@ -81,6 +81,16 @@ export interface QuickLink {
   url: string;
 }
 
+export interface ProcessedEmailRecord {
+  messageId: string;
+  processedAt: number;
+}
+
+export interface DeletedDeadlineRecord {
+  canonicalKey: string;
+  deletedAt: number;
+}
+
 export interface StudySubject {
   id: number;
   name: string;

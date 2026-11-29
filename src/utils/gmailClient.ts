@@ -6,7 +6,12 @@ export const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.reado
 
 const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
-const MAX_EMAILS_PER_CHECK = 15;
+export const GMAIL_LOOKBACK_DAYS = 14;
+export const MAX_EMAILS_PER_CHECK = 40;
+export const MAX_CANDIDATES_PER_BATCH = 10;
+export const GEMINI_BATCH_DELAY_MS = 1500;
+const GMAIL_FETCH_CONCURRENCY = 5;
+const GMAIL_FETCH_PAUSE_MS = 150;
 const MAX_BODY_LENGTH = 2500;
 
 // Exact keyword lists from Android MailChecker.kt
@@ -56,14 +61,104 @@ export function hasDeadlineKeywords(subject: string, body: string): boolean {
 
 export interface GmailEmailCandidate {
   id: string;
+  gmailId: string;
   subject: string;
   sender: string;
   body: string;
 }
 
 export interface GmailFetchResult {
-  totalUnreadChecked: number;
+  totalMatchedInWindow: number;
+  skippedAlreadyProcessed: number;
+  newlyInspected: number;
+  nonCandidateIds: string[];
   candidates: GmailEmailCandidate[];
+}
+
+export function getCandidateProcessedIds(candidate: Pick<GmailEmailCandidate, 'id' | 'gmailId'>): string[] {
+  const ids = new Set<string>();
+  if (candidate.gmailId.trim()) ids.add(`gmail:${candidate.gmailId.trim()}`);
+  if (candidate.id.trim()) ids.add(candidate.id.trim());
+  return Array.from(ids);
+}
+
+export function splitIntoBatches<T>(items: readonly T[], batchSize: number): T[][] {
+  const safeSize = Math.max(1, Math.floor(batchSize));
+  const result: T[][] = [];
+  for (let i = 0; i < items.length; i += safeSize) {
+    result.push(items.slice(i, i + safeSize));
+  }
+  return result;
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export interface BatchedEmailAnalysisItem<TResult> {
+  parsed: TResult;
+  candidate: GmailEmailCandidate;
+}
+
+export async function runBatchedGeminiEmailAnalysis<TResult extends { emailIndex: number }>(params: {
+  candidates: readonly GmailEmailCandidate[];
+  analyzeBatch: (batch: GmailEmailCandidate[]) => Promise<TResult[]>;
+  onBatchSucceeded: (processedIds: string[]) => Promise<void>;
+  onBatchProgress?: (batchIndex: number, totalBatches: number) => void;
+  batchSize?: number;
+  delayBetweenBatchesMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}): Promise<{
+  items: Array<BatchedEmailAnalysisItem<TResult>>;
+  processedBatches: number;
+  totalBatches: number;
+  failedError: unknown | null;
+}> {
+  const batchSize = params.batchSize ?? MAX_CANDIDATES_PER_BATCH;
+  const delayMs = params.delayBetweenBatchesMs ?? GEMINI_BATCH_DELAY_MS;
+  const sleep = params.sleep ?? sleepMs;
+  const batches = splitIntoBatches(params.candidates, batchSize);
+  const items: Array<BatchedEmailAnalysisItem<TResult>> = [];
+  let processedBatches = 0;
+
+  for (let i = 0; i < batches.length; i++) {
+    if (i > 0 && delayMs > 0) {
+      await sleep(delayMs);
+    }
+    const batch = batches[i];
+    params.onBatchProgress?.(i + 1, batches.length);
+
+    try {
+      // If analyzeBatch throws (429 / network / JSON error), do NOT mark this batch processed!
+      const parsedList = await params.analyzeBatch(batch);
+
+      const idsToMark = batch.flatMap((c) => getCandidateProcessedIds(c));
+      await params.onBatchSucceeded(idsToMark);
+      processedBatches += 1;
+
+      for (const parsed of parsedList) {
+        const idx = Math.min(batch.length - 1, Math.max(0, parsed.emailIndex - 1));
+        items.push({ parsed, candidate: batch[idx] });
+      }
+    } catch (err) {
+      if (processedBatches === 0) {
+        throw err;
+      }
+      return {
+        items,
+        processedBatches,
+        totalBatches: batches.length,
+        failedError: err,
+      };
+    }
+  }
+
+  return {
+    items,
+    processedBatches,
+    totalBatches: batches.length,
+    failedError: null,
+  };
 }
 
 export class GmailError extends Error {
@@ -341,49 +436,98 @@ async function gmailGetJson<T>(pathAndQuery: string, accessToken: string): Promi
   return (await response.json()) as T;
 }
 
-// Strictly READ-ONLY: lists unread emails from the last 2 days, applies Android spam/keyword filters,
-// and NEVER modifies labels or marks emails as read.
-export async function fetchUnreadGmailCandidates(
+// Strictly READ-ONLY: lists read AND unread emails from the last 14 days (up to 40),
+// skips already processed IDs before fetching full bodies, throttles Gmail API requests,
+// applies Android spam/keyword filters, and NEVER modifies labels or read state.
+export async function fetchRecentGmailCandidates(
   accessToken: string,
+  processedIds: ReadonlySet<string>,
   fallbacks: { noSubject: string; unknownSender: string }
 ): Promise<GmailFetchResult> {
-  const query = encodeURIComponent('is:unread newer_than:2d');
+  const query = encodeURIComponent(`newer_than:${GMAIL_LOOKBACK_DAYS}d`);
   const listData = await gmailGetJson<{
     messages?: Array<{ id: string }>;
   }>(`/messages?q=${query}&maxResults=${MAX_EMAILS_PER_CHECK}`, accessToken);
 
   const refs = listData.messages ?? [];
   if (refs.length === 0) {
-    return { totalUnreadChecked: 0, candidates: [] };
+    return {
+      totalMatchedInWindow: 0,
+      skippedAlreadyProcessed: 0,
+      newlyInspected: 0,
+      nonCandidateIds: [],
+      candidates: [],
+    };
   }
 
-  const messages = await Promise.all(
-    refs.map((ref) =>
-      gmailGetJson<GmailMessageResponse>(
-        `/messages/${encodeURIComponent(ref.id)}?format=full`,
-        accessToken
-      )
-    )
-  );
+  let skippedAlreadyProcessed = 0;
+  const refsToFetch: Array<{ id: string }> = [];
+  for (const ref of refs) {
+    if (processedIds.has(ref.id) || processedIds.has(`gmail:${ref.id}`)) {
+      skippedAlreadyProcessed += 1;
+    } else {
+      refsToFetch.push(ref);
+    }
+  }
 
+  // Throttled fetching to respect Gmail API per-user rate limits
+  const messages: GmailMessageResponse[] = [];
+  const fetchChunks = splitIntoBatches(refsToFetch, GMAIL_FETCH_CONCURRENCY);
+  for (let i = 0; i < fetchChunks.length; i++) {
+    if (i > 0) {
+      await sleepMs(GMAIL_FETCH_PAUSE_MS);
+    }
+    const chunkResults = await Promise.all(
+      fetchChunks[i].map((ref) =>
+        gmailGetJson<GmailMessageResponse>(
+          `/messages/${encodeURIComponent(ref.id)}?format=full`,
+          accessToken
+        )
+      )
+    );
+    messages.push(...chunkResults);
+  }
+
+  const nonCandidateIds: string[] = [];
   const candidates: GmailEmailCandidate[] = [];
+  let newlyInspected = 0;
+
   for (const msg of messages) {
     const headers = msg.payload?.headers;
     const rawSubject = getHeader(headers, 'Subject');
     const rawSender = getHeader(headers, 'From');
-    const messageId = getHeader(headers, 'Message-ID') || `gmail:${msg.id}`;
+    const rfcMessageId = getHeader(headers, 'Message-ID');
+    const messageId = rfcMessageId || `gmail:${msg.id}`;
+
+    // Secondary dedup check by RFC Message-ID header
+    if (
+      processedIds.has(messageId) ||
+      processedIds.has(`gmail:${msg.id}`) ||
+      processedIds.has(msg.id)
+    ) {
+      skippedAlreadyProcessed += 1;
+      continue;
+    }
+
+    newlyInspected += 1;
+
+    const recordIds = [`gmail:${msg.id}`];
+    if (rfcMessageId) recordIds.push(rfcMessageId);
 
     if (isSpamEmail(rawSender, rawSubject)) {
+      nonCandidateIds.push(...recordIds);
       continue;
     }
 
     const body = extractGmailMessageBody(msg);
     if (!hasDeadlineKeywords(rawSubject, body)) {
+      nonCandidateIds.push(...recordIds);
       continue;
     }
 
     candidates.push({
       id: messageId,
+      gmailId: msg.id,
       subject: rawSubject || fallbacks.noSubject,
       sender: rawSender || fallbacks.unknownSender,
       body,
@@ -391,7 +535,10 @@ export async function fetchUnreadGmailCandidates(
   }
 
   return {
-    totalUnreadChecked: messages.length,
+    totalMatchedInWindow: refs.length,
+    skippedAlreadyProcessed,
+    newlyInspected,
+    nonCandidateIds,
     candidates,
   };
 }

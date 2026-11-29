@@ -4,8 +4,10 @@ import {
   type BackupData,
   type Deadline,
   type Debt,
+  type DeletedDeadlineRecord,
   type GradeComponent,
   type PersonalPlan,
+  type ProcessedEmailRecord,
   type QuickLink,
   type ScheduleItem,
   type StudySubject,
@@ -13,7 +15,8 @@ import {
 } from '../types/models';
 
 const DB_NAME = 'dueday_web_database';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
+const PROCESSED_EMAIL_RETENTION_MS = 60 * 24 * 60 * 60 * 1000;
 
 export const STORES = {
   DEADLINES: 'deadlines',
@@ -23,6 +26,8 @@ export const STORES = {
   QUICK_LINKS: 'quick_links',
   STUDY_SUBJECTS: 'study_subjects',
   GRADE_COMPONENTS: 'grade_components',
+  PROCESSED_EMAILS: 'processed_emails',
+  DELETED_DEADLINES: 'deleted_deadlines',
 } as const;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -69,6 +74,12 @@ function openDatabase(): Promise<IDBDatabase> {
           autoIncrement: true,
         });
         compStore.createIndex('subjectId', 'subjectId', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORES.PROCESSED_EMAILS)) {
+        db.createObjectStore(STORES.PROCESSED_EMAILS, { keyPath: 'messageId' });
+      }
+      if (!db.objectStoreNames.contains(STORES.DELETED_DEADLINES)) {
+        db.createObjectStore(STORES.DELETED_DEADLINES, { keyPath: 'canonicalKey' });
       }
 
       // Migration v1 -> v2: backfill category & urgency on existing personal_plans without data loss
@@ -328,6 +339,67 @@ export const dbApi = {
 
   deleteQuickLink: async (id: number): Promise<void> => {
     return deleteFromStore(STORES.QUICK_LINKS, id);
+  },
+
+  // Processed emails (14-day Gmail dedup, retained 60 days)
+  getProcessedEmailIds: async (): Promise<Set<string>> => {
+    const records = await getAllFromStore<ProcessedEmailRecord>(STORES.PROCESSED_EMAILS);
+    return new Set(records.map((r) => r.messageId).filter(Boolean));
+  },
+
+  markProcessedEmails: async (messageIds: string[], now = Date.now()): Promise<void> => {
+    const uniqueIds = Array.from(new Set(messageIds.map((id) => id.trim()).filter(Boolean)));
+    if (uniqueIds.length === 0) return;
+
+    const db = await openDatabase();
+    const tx = db.transaction(STORES.PROCESSED_EMAILS, 'readwrite');
+    const store = tx.objectStore(STORES.PROCESSED_EMAILS);
+
+    for (const messageId of uniqueIds) {
+      store.put({ messageId, processedAt: now } satisfies ProcessedEmailRecord);
+    }
+
+    // Prune entries older than 60 days (parity with Android MailChecker.kt)
+    const cutoff = now - PROCESSED_EMAIL_RETENTION_MS;
+    const cursorReq = store.openCursor();
+    cursorReq.onsuccess = () => {
+      const cursor = cursorReq.result;
+      if (!cursor) return;
+      const rec = cursor.value as ProcessedEmailRecord;
+      if (typeof rec.processedAt === 'number' && rec.processedAt < cutoff) {
+        cursor.delete();
+      }
+      cursor.continue();
+    };
+
+    await txDone(tx);
+  },
+
+  // Deleted deadlines (prevents deleted items from reappearing on future email scans)
+  getDeletedDeadlineKeys: async (): Promise<Set<string>> => {
+    const records = await getAllFromStore<DeletedDeadlineRecord>(STORES.DELETED_DEADLINES);
+    return new Set(records.map((r) => r.canonicalKey).filter(Boolean));
+  },
+
+  markDeletedDeadlineKey: async (canonicalKey: string, now = Date.now()): Promise<void> => {
+    const clean = canonicalKey.trim();
+    if (!clean) return;
+    const db = await openDatabase();
+    const tx = db.transaction(STORES.DELETED_DEADLINES, 'readwrite');
+    tx.objectStore(STORES.DELETED_DEADLINES).put({
+      canonicalKey: clean,
+      deletedAt: now,
+    } satisfies DeletedDeadlineRecord);
+    await txDone(tx);
+  },
+
+  removeDeletedDeadlineKey: async (canonicalKey: string): Promise<void> => {
+    const clean = canonicalKey.trim();
+    if (!clean) return;
+    const db = await openDatabase();
+    const tx = db.transaction(STORES.DELETED_DEADLINES, 'readwrite');
+    tx.objectStore(STORES.DELETED_DEADLINES).delete(clean);
+    await txDone(tx);
   },
 
   // Study subjects & grade components
