@@ -7,6 +7,7 @@ import type {
 } from '../types/models';
 import {
   buildSourceKey,
+  canonicalTaskKey,
   normalizePriority,
   parseSyllabusDate,
 } from './dateAndPriority';
@@ -162,9 +163,10 @@ export async function saveReviewedSyllabi(
   let deadlinesAdded = 0;
   let deadlinesSkippedDuplicate = 0;
 
-  const [existingSubjectsWithComps, existingDeadlines] = await Promise.all([
+  const [existingSubjectsWithComps, existingDeadlines, deletedKeys] = await Promise.all([
     dbApi.getSubjectsWithComponents(),
     dbApi.getAllDeadlines(),
+    dbApi.getDeletedDeadlineKeys(),
   ]);
 
   const existingSubjectMap = new Map<
@@ -180,9 +182,12 @@ export async function saveReviewedSyllabi(
 
   const existingSourceKeys = new Set<string>();
   const existingGoalMillisPairs = new Set<string>();
+  const existingCanonicalKeys = new Set<string>();
   for (const d of existingDeadlines) {
     existingSourceKeys.add(buildSourceKey(d.goal, d.date));
     if (d.sourceKey.trim()) existingSourceKeys.add(d.sourceKey.trim());
+    const tk = canonicalTaskKey(d.goal);
+    if (tk) existingCanonicalKeys.add(tk);
     if (d.dateMillis > 0) {
       existingGoalMillisPairs.add(`${normalizeSubjectName(d.goal)}|${d.dateMillis}`);
     }
@@ -288,7 +293,9 @@ export async function saveReviewedSyllabi(
       const dateStr = dl.date.trim();
       const dateMillis = dl.dateMillis;
 
+      const taskKey = canonicalTaskKey(goal);
       if (
+        (taskKey && (deletedKeys.has(taskKey) || existingCanonicalKeys.has(taskKey))) ||
         isDuplicateDeadline(
           goal,
           dateStr,
@@ -303,6 +310,7 @@ export async function saveReviewedSyllabi(
 
       const sourceKey = buildSourceKey(goal, dateStr);
       existingSourceKeys.add(sourceKey);
+      if (taskKey) existingCanonicalKeys.add(taskKey);
       if (dateMillis > 0) {
         existingGoalMillisPairs.add(`${normalizeSubjectName(goal)}|${dateMillis}`);
       }

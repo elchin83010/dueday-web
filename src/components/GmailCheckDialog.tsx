@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { dbApi } from '../db/database';
 import { useI18n } from '../i18n/I18nContext';
 import type { Deadline, PriorityLevel } from '../types/models';
 import {
+  buildDeadlineReconcileIndex,
   buildSourceKey,
+  canonicalTaskKey,
+  classifyIncomingDeadline,
   formatUtcDdMmYyyy,
   formatUtcIsoDate,
   isHighPriority,
@@ -20,7 +23,6 @@ import {
   runBatchedGeminiEmailAnalysis,
 } from '../utils/gmailClient';
 import { getGeminiApiKeys, markFirstGeminiWarningSeen } from '../utils/settingsStorage';
-import { normalizeSubjectName } from '../utils/studyCalculations';
 import { Icon } from './Icons';
 
 interface EditableGmailDeadline {
@@ -42,6 +44,7 @@ interface GmailCheckDialogProps {
   formatGeminiError: (err: unknown) => string;
   onSaveDeadlines: (items: Array<Omit<Deadline, 'id'>>) => Promise<{
     added: number;
+    updated: number;
     skippedDuplicates: number;
   }>;
   onDismiss: () => void;
@@ -68,36 +71,33 @@ export function GmailCheckDialog({
     candidatesFound: 0,
   });
   const [reviewItems, setReviewItems] = useState<EditableGmailDeadline[]>([]);
+  const [deletedKeys, setDeletedKeys] = useState<Set<string>>(() => new Set());
   const [isSaving, setIsSaving] = useState(false);
 
-  const existingKeys = useMemo(() => {
-    const sourceKeys = new Set<string>();
-    const emailIds = new Set<string>();
-    const goalMillisPairs = new Set<string>();
-    for (const d of existingDeadlines) {
-      sourceKeys.add(buildSourceKey(d.goal, d.date));
-      if (d.sourceKey.trim()) sourceKeys.add(d.sourceKey.trim());
-      if (d.sourceEmailId.trim()) emailIds.add(d.sourceEmailId.trim());
-      if (d.dateMillis > 0) {
-        goalMillisPairs.add(`${normalizeSubjectName(d.goal)}|${d.dateMillis}`);
-      }
-    }
-    return { sourceKeys, emailIds, goalMillisPairs };
-  }, [existingDeadlines]);
+  useEffect(() => {
+    void dbApi.getDeletedDeadlineKeys().then(setDeletedKeys);
+  }, []);
+
+  const reconcileIndex = useMemo(
+    () => buildDeadlineReconcileIndex(existingDeadlines, deletedKeys),
+    [existingDeadlines, deletedKeys]
+  );
 
   const checkItemDuplicate = (item: EditableGmailDeadline): boolean => {
-    if (item.sourceEmailId.trim() && existingKeys.emailIds.has(item.sourceEmailId.trim())) {
-      return true;
-    }
     const datePart = item.dateMillis > 0 ? formatUtcDdMmYyyy(item.dateMillis) : '';
     const fullDate = datePart && item.time.trim() ? `${datePart}, ${item.time.trim()}` : datePart;
-    const key = buildSourceKey(item.goal, fullDate);
-    if (existingKeys.sourceKeys.has(key)) return true;
-    if (item.dateMillis > 0) {
-      const pair = `${normalizeSubjectName(item.goal)}|${item.dateMillis}`;
-      if (existingKeys.goalMillisPairs.has(pair)) return true;
-    }
-    return false;
+    const { action } = classifyIncomingDeadline(
+      {
+        goal: item.goal,
+        whatToSubmit: item.whatToSubmit,
+        priority: item.priority,
+        date: fullDate,
+        dateMillis: item.dateMillis,
+      },
+      reconcileIndex,
+      t('mail_see_email')
+    );
+    return action !== 'ADD' && action !== 'UPDATE';
   };
 
   const formatGmailError = (err: unknown): string => {
@@ -136,7 +136,12 @@ export function GmailCheckDialog({
       const accessToken = await requestGmailAccessToken(forceAccountSelect);
 
       setPhase('FETCHING');
-      const processedIds = await dbApi.getProcessedEmailIds();
+      const [processedIds, freshDeletedKeys] = await Promise.all([
+        dbApi.getProcessedEmailIds(),
+        dbApi.getDeletedDeadlineKeys(),
+      ]);
+      setDeletedKeys(freshDeletedKeys);
+      const freshIndex = buildDeadlineReconcileIndex(existingDeadlines, freshDeletedKeys);
       const fetched = await fetchRecentGmailCandidates(accessToken, processedIds, {
         noSubject: t('mail_no_subject'),
         unknownSender: t('mail_unknown_sender'),
@@ -177,8 +182,7 @@ export function GmailCheckDialog({
         );
       }
 
-      const seenInBatchKeys = new Set<string>();
-      const seenInBatchEmailIds = new Set<string>();
+      const seenInBatchCanonical = new Set<string>();
       const mapped: EditableGmailDeadline[] = [];
 
       analysis.items.forEach(({ parsed, candidate: src }, idx) => {
@@ -187,17 +191,28 @@ export function GmailCheckDialog({
 
         const deliverable = parsed.deliverable.trim() || t('mail_see_email');
         const resolved = resolveEmailDeadlineDate(parsed.deadlineDate, parsed.deadlineDisplay);
-        const batchKey = buildSourceKey(goal, resolved.date);
+        const taskKey = canonicalTaskKey(goal);
 
-        // Deduplicate within the same Gemini run
-        if (seenInBatchKeys.has(batchKey)) return;
-        if (src.id && seenInBatchEmailIds.has(`${src.id}|${batchKey}`)) return;
-        seenInBatchKeys.add(batchKey);
-        if (src.id) seenInBatchEmailIds.add(`${src.id}|${batchKey}`);
+        // Deduplicate within the same Gemini run by canonical task key
+        if (taskKey && seenInBatchCanonical.has(taskKey)) return;
+        if (taskKey) seenInBatchCanonical.add(taskKey);
 
+        const datePart = resolved.dateMillis > 0 ? formatUtcDdMmYyyy(resolved.dateMillis) : '';
+        const fullDate = datePart && resolved.time.trim() ? `${datePart}, ${resolved.time.trim()}` : datePart;
+        const { action } = classifyIncomingDeadline(
+          {
+            goal,
+            whatToSubmit: deliverable,
+            priority: parsed.priority,
+            date: fullDate,
+            dateMillis: resolved.dateMillis,
+          },
+          freshIndex,
+          t('mail_see_email')
+        );
         const item: EditableGmailDeadline = {
           id: idx + 1,
-          included: true,
+          included: action === 'ADD' || action === 'UPDATE',
           goal,
           whatToSubmit: deliverable,
           isoDate: resolved.dateMillis > 0 ? formatUtcIsoDate(resolved.dateMillis) : '',
@@ -206,7 +221,6 @@ export function GmailCheckDialog({
           priority: parsed.priority,
           sourceEmailId: src.id,
         };
-        item.included = !checkItemDuplicate(item);
         mapped.push(item);
       });
 
@@ -250,12 +264,13 @@ export function GmailCheckDialog({
 
       const summary = await onSaveDeadlines(toInsert);
       onDismiss();
+      const totalSaved = summary.added + summary.updated;
       if (summary.skippedDuplicates > 0) {
         onShowMessage(
-          t('snackbar_email_deadlines_saved_with_dups', summary.added, summary.skippedDuplicates)
+          t('snackbar_email_deadlines_saved_with_dups', totalSaved, summary.skippedDuplicates)
         );
       } else {
-        onShowMessage(t('snackbar_email_deadlines_saved', summary.added));
+        onShowMessage(t('snackbar_email_deadlines_saved', totalSaved));
       }
     } finally {
       setIsSaving(false);

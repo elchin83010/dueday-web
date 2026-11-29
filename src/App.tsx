@@ -33,7 +33,11 @@ import type {
   StudySubjectWithComponents,
   StudySubTab,
 } from './types/models';
-import { buildSourceKey } from './utils/dateAndPriority';
+import {
+  buildSourceKey,
+  canonicalTaskKey,
+  reconcileIncomingDeadlines,
+} from './utils/dateAndPriority';
 import {
   analyzeSyllabusFile,
   GeminiError,
@@ -383,56 +387,46 @@ function DueDayApp() {
 
   const handleSaveEmailDeadlines = async (
     items: Array<Omit<Deadline, 'id'>>
-  ): Promise<{ added: number; skippedDuplicates: number }> => {
-    const existing = await dbApi.getAllDeadlines();
-    const seenKeys = new Set<string>();
-    const seenEmailIds = new Set<string>();
-    const seenPairs = new Set<string>();
+  ): Promise<{ added: number; updated: number; skippedDuplicates: number }> => {
+    const [existing, deletedKeys] = await Promise.all([
+      dbApi.getAllDeadlines(),
+      dbApi.getDeletedDeadlineKeys(),
+    ]);
 
-    for (const d of existing) {
-      seenKeys.add(buildSourceKey(d.goal, d.date));
-      if (d.sourceKey.trim()) seenKeys.add(d.sourceKey.trim());
-      if (d.sourceEmailId.trim()) seenEmailIds.add(d.sourceEmailId.trim());
-      if (d.dateMillis > 0) {
-        seenPairs.add(`${normalizeSubjectName(d.goal)}|${d.dateMillis}`);
-      }
+    const { toAdd, toUpdate, skippedDuplicates } = reconcileIncomingDeadlines(
+      items,
+      existing,
+      deletedKeys,
+      t('mail_see_email')
+    );
+
+    for (const updated of toUpdate) {
+      await dbApi.updateDeadline(updated);
     }
-
-    let added = 0;
-    let skippedDuplicates = 0;
-
-    for (const item of items) {
-      const key = buildSourceKey(item.goal, item.date);
-      const pair =
-        item.dateMillis > 0 ? `${normalizeSubjectName(item.goal)}|${item.dateMillis}` : '';
-      const isDup =
-        seenKeys.has(key) ||
-        (item.sourceEmailId.trim() !== '' && seenEmailIds.has(item.sourceEmailId.trim())) ||
-        (pair !== '' && seenPairs.has(pair));
-
-      if (isDup) {
-        skippedDuplicates++;
-        continue;
-      }
-
-      seenKeys.add(key);
-      if (pair) seenPairs.add(pair);
-      await dbApi.addDeadline({ ...item, sourceKey: key });
-      added++;
+    for (const created of toAdd) {
+      await dbApi.addDeadline(created);
     }
 
     await reloadData();
-    return { added, skippedDuplicates };
+    return {
+      added: toAdd.length,
+      updated: toUpdate.length,
+      skippedDuplicates,
+    };
   };
 
   // Deadlines handlers
   const handleAddDeadline = async (item: Omit<Deadline, 'id'>) => {
+    const taskKey = canonicalTaskKey(item.goal);
+    if (taskKey) {
+      await dbApi.removeDeletedDeadlineKey(taskKey);
+    }
     await dbApi.addDeadline(item);
     await reloadData();
   };
 
   const handleUpdateDeadline = async (item: Deadline) => {
-    await dbApi.updateDeadline(item);
+    await dbApi.updateDeadline({ ...item, isUserEdited: true });
     await reloadData();
   };
 
@@ -450,11 +444,21 @@ function DueDayApp() {
   };
 
   const handleDeleteDeadline = async (item: Deadline) => {
+    const taskKey = canonicalTaskKey(item.goal);
     await dbApi.deleteDeadline(item.id);
+    if (taskKey) {
+      await dbApi.markDeletedDeadlineKey(taskKey);
+    }
     await reloadData();
     const { id: _id, ...rest } = item;
     showSnackbar(t('snackbar_deleted_undo_title', item.goal), t('action_undo'), () => {
-      void dbApi.addDeadline(rest).then(reloadData);
+      void (async () => {
+        if (taskKey) {
+          await dbApi.removeDeletedDeadlineKey(taskKey);
+        }
+        await dbApi.addDeadline(rest);
+        await reloadData();
+      })();
     });
   };
 

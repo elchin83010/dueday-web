@@ -1,8 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { dbApi } from '../db/database';
 import { useI18n } from '../i18n/I18nContext';
 import type { Deadline, PriorityLevel } from '../types/models';
 import {
+  buildDeadlineReconcileIndex,
   buildSourceKey,
+  classifyIncomingDeadline,
   formatUtcDdMmYyyy,
   formatUtcIsoDate,
   isHighPriority,
@@ -20,7 +23,6 @@ import {
   MAX_GEMINI_FILE_BYTES,
 } from '../utils/geminiClient';
 import { getGeminiApiKeys, markFirstGeminiWarningSeen } from '../utils/settingsStorage';
-import { normalizeSubjectName } from '../utils/studyCalculations';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './Icons';
 
@@ -41,6 +43,7 @@ interface EmailImportDialogProps {
   formatGeminiError: (err: unknown) => string;
   onSaveDeadlines: (items: Array<Omit<Deadline, 'id'>>) => Promise<{
     added: number;
+    updated: number;
     skippedDuplicates: number;
   }>;
   onDismiss: () => void;
@@ -71,36 +74,33 @@ export function EmailImportDialog({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [reviewItems, setReviewItems] = useState<EditableEmailDeadline[] | null>(null);
+  const [deletedKeys, setDeletedKeys] = useState<Set<string>>(() => new Set());
   const [isSaving, setIsSaving] = useState(false);
 
-  const existingKeys = useMemo(() => {
-    const sourceKeys = new Set<string>();
-    const emailIds = new Set<string>();
-    const goalMillisPairs = new Set<string>();
-    for (const d of existingDeadlines) {
-      sourceKeys.add(buildSourceKey(d.goal, d.date));
-      if (d.sourceKey.trim()) sourceKeys.add(d.sourceKey.trim());
-      if (d.sourceEmailId.trim()) emailIds.add(d.sourceEmailId.trim());
-      if (d.dateMillis > 0) {
-        goalMillisPairs.add(`${normalizeSubjectName(d.goal)}|${d.dateMillis}`);
-      }
-    }
-    return { sourceKeys, emailIds, goalMillisPairs };
-  }, [existingDeadlines]);
+  useEffect(() => {
+    void dbApi.getDeletedDeadlineKeys().then(setDeletedKeys);
+  }, []);
+
+  const reconcileIndex = useMemo(
+    () => buildDeadlineReconcileIndex(existingDeadlines, deletedKeys),
+    [existingDeadlines, deletedKeys]
+  );
 
   const checkItemDuplicate = (item: EditableEmailDeadline): boolean => {
-    if (item.sourceEmailId.trim() && existingKeys.emailIds.has(item.sourceEmailId.trim())) {
-      return true;
-    }
     const datePart = item.dateMillis > 0 ? formatUtcDdMmYyyy(item.dateMillis) : '';
     const fullDate = datePart && item.time.trim() ? `${datePart}, ${item.time.trim()}` : datePart;
-    const key = buildSourceKey(item.goal, fullDate);
-    if (existingKeys.sourceKeys.has(key)) return true;
-    if (item.dateMillis > 0) {
-      const pair = `${normalizeSubjectName(item.goal)}|${item.dateMillis}`;
-      if (existingKeys.goalMillisPairs.has(pair)) return true;
-    }
-    return false;
+    const { action } = classifyIncomingDeadline(
+      {
+        goal: item.goal,
+        whatToSubmit: item.whatToSubmit,
+        priority: item.priority,
+        date: fullDate,
+        dateMillis: item.dateMillis,
+      },
+      reconcileIndex,
+      t('mail_see_email')
+    );
+    return action !== 'ADD' && action !== 'UPDATE';
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -267,16 +267,17 @@ export function EmailImportDialog({
 
       const summary = await onSaveDeadlines(toInsert);
       onDismiss();
+      const totalSaved = summary.added + summary.updated;
       if (summary.skippedDuplicates > 0) {
         onShowMessage(
           t(
             'snackbar_email_deadlines_saved_with_dups',
-            summary.added,
+            totalSaved,
             summary.skippedDuplicates
           )
         );
       } else {
-        onShowMessage(t('snackbar_email_deadlines_saved', summary.added));
+        onShowMessage(t('snackbar_email_deadlines_saved', totalSaved));
       }
     } finally {
       setIsSaving(false);

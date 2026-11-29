@@ -39,8 +39,201 @@ export function cleanSubjectKey(text: string): string {
     .toLowerCase();
 }
 
+export function canonicalTaskKey(text: string): string {
+  return text
+    .replace(/^(?:fw|fwd|re):\s*/i, '')
+    .replace(/[\[\](){}]/g, ' ')
+    .replace(/[-_:]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 export function buildSourceKey(goal: string, date: string): string {
   return `${cleanSubjectKey(goal)}|${date.trim()}`;
+}
+
+export type IncomingDeadlineAction =
+  | 'ADD'
+  | 'UPDATE'
+  | 'SKIP_DELETED'
+  | 'SKIP_COMPLETED'
+  | 'SKIP_USER_EDITED'
+  | 'SKIP_DUPLICATE';
+
+export interface DeadlineReconcileIndex {
+  deletedKeys: ReadonlySet<string>;
+  completedKeys: Set<string>;
+  activeByCanonical: Map<string, Deadline>;
+  sourceKeys: Set<string>;
+  goalMillisPairs: Set<string>;
+}
+
+export function buildDeadlineReconcileIndex(
+  existingDeadlines: readonly Deadline[],
+  deletedKeys: ReadonlySet<string>
+): DeadlineReconcileIndex {
+  const completedKeys = new Set<string>();
+  const activeByCanonical = new Map<string, Deadline>();
+  const sourceKeys = new Set<string>();
+  const goalMillisPairs = new Set<string>();
+
+  for (const d of existingDeadlines) {
+    const taskKey = canonicalTaskKey(d.goal);
+    if (taskKey) {
+      if (d.isCompleted) {
+        completedKeys.add(taskKey);
+      } else if (!activeByCanonical.has(taskKey)) {
+        activeByCanonical.set(taskKey, d);
+      }
+    }
+    sourceKeys.add(buildSourceKey(d.goal, d.date));
+    if (d.sourceKey.trim()) sourceKeys.add(d.sourceKey.trim());
+    if (d.dateMillis > 0 && taskKey) {
+      goalMillisPairs.add(`${taskKey}|${d.dateMillis}`);
+    }
+  }
+
+  return { deletedKeys, completedKeys, activeByCanonical, sourceKeys, goalMillisPairs };
+}
+
+export function classifyIncomingDeadline(
+  item: Pick<Deadline, 'goal' | 'whatToSubmit' | 'priority' | 'date' | 'dateMillis'>,
+  index: DeadlineReconcileIndex,
+  defaultSeeEmailLabel: string
+): { action: IncomingDeadlineAction; existing?: Deadline } {
+  const taskKey = canonicalTaskKey(item.goal);
+  if (!taskKey) return { action: 'SKIP_DUPLICATE' };
+
+  if (index.deletedKeys.has(taskKey)) {
+    return { action: 'SKIP_DELETED' };
+  }
+  if (index.completedKeys.has(taskKey)) {
+    return { action: 'SKIP_COMPLETED' };
+  }
+
+  const existing = index.activeByCanonical.get(taskKey);
+  if (existing) {
+    if (existing.isUserEdited) {
+      return { action: 'SKIP_USER_EDITED', existing };
+    }
+    const cleanDate = item.date.trim();
+    const cleanDeliverable = item.whatToSubmit.trim();
+    const dateChanged =
+      (cleanDate !== '' && existing.date.trim() !== cleanDate) ||
+      (item.dateMillis > 0 && existing.dateMillis !== item.dateMillis);
+    const deliverableChanged =
+      cleanDeliverable !== '' &&
+      cleanDeliverable !== existing.whatToSubmit.trim() &&
+      cleanDeliverable !== defaultSeeEmailLabel;
+    const priorityChanged = normalizePriority(item.priority) !== normalizePriority(existing.priority);
+
+    if (dateChanged || deliverableChanged || priorityChanged) {
+      return { action: 'UPDATE', existing };
+    }
+    return { action: 'SKIP_DUPLICATE', existing };
+  }
+
+  const sourceKey = buildSourceKey(item.goal, item.date);
+  if (index.sourceKeys.has(sourceKey)) {
+    return { action: 'SKIP_DUPLICATE' };
+  }
+  if (item.dateMillis > 0 && index.goalMillisPairs.has(`${taskKey}|${item.dateMillis}`)) {
+    return { action: 'SKIP_DUPLICATE' };
+  }
+
+  return { action: 'ADD' };
+}
+
+export function reconcileIncomingDeadlines(
+  incoming: ReadonlyArray<Omit<Deadline, 'id'>>,
+  existingDeadlines: readonly Deadline[],
+  deletedKeys: ReadonlySet<string>,
+  defaultSeeEmailLabel: string
+): {
+  toAdd: Array<Omit<Deadline, 'id'>>;
+  toUpdate: Deadline[];
+  skippedDuplicates: number;
+} {
+  const index = buildDeadlineReconcileIndex(existingDeadlines, deletedKeys);
+  const toAdd: Array<Omit<Deadline, 'id'>> = [];
+  const toUpdateById = new Map<number, Deadline>();
+  let skippedDuplicates = 0;
+
+  for (const item of incoming) {
+    const cleanGoal = item.goal.trim();
+    const cleanDate = item.date.trim();
+    const cleanDeliverable = item.whatToSubmit.trim();
+    const normalizedPriority = normalizePriority(item.priority);
+    const taskKey = canonicalTaskKey(cleanGoal);
+    if (!taskKey) continue;
+
+    const classification = classifyIncomingDeadline(
+      {
+        goal: cleanGoal,
+        whatToSubmit: cleanDeliverable,
+        priority: normalizedPriority,
+        date: cleanDate,
+        dateMillis: item.dateMillis,
+      },
+      index,
+      defaultSeeEmailLabel
+    );
+
+    const sourceKey = buildSourceKey(cleanGoal, cleanDate);
+
+    if (classification.action === 'UPDATE' && classification.existing) {
+      const existing = classification.existing;
+      const updated: Deadline = {
+        ...existing,
+        date: cleanDate || existing.date,
+        dateMillis: item.dateMillis > 0 ? item.dateMillis : existing.dateMillis,
+        whatToSubmit:
+          cleanDeliverable && cleanDeliverable !== defaultSeeEmailLabel
+            ? cleanDeliverable
+            : existing.whatToSubmit,
+        priority: normalizedPriority,
+        sourceKey,
+        sourceEmailId: item.sourceEmailId || existing.sourceEmailId,
+        sourceType: item.sourceType || existing.sourceType,
+      };
+      index.activeByCanonical.set(taskKey, updated);
+      index.sourceKeys.add(sourceKey);
+      if (updated.dateMillis > 0) {
+        index.goalMillisPairs.add(`${taskKey}|${updated.dateMillis}`);
+      }
+      if (updated.id < 0) {
+        const addIdx = -updated.id - 1;
+        const { id: _tempId, ...rest } = updated;
+        toAdd[addIdx] = rest;
+      } else {
+        toUpdateById.set(updated.id, updated);
+      }
+    } else if (classification.action === 'ADD') {
+      const created: Omit<Deadline, 'id'> = {
+        ...item,
+        goal: cleanGoal,
+        whatToSubmit: cleanDeliverable || defaultSeeEmailLabel,
+        priority: normalizedPriority,
+        date: cleanDate,
+        sourceKey,
+      };
+      toAdd.push(created);
+      index.activeByCanonical.set(taskKey, { ...created, id: -toAdd.length });
+      index.sourceKeys.add(sourceKey);
+      if (created.dateMillis > 0) {
+        index.goalMillisPairs.add(`${taskKey}|${created.dateMillis}`);
+      }
+    } else {
+      skippedDuplicates += 1;
+    }
+  }
+
+  return {
+    toAdd,
+    toUpdate: Array.from(toUpdateById.values()),
+    skippedDuplicates,
+  };
 }
 
 export function isValidHttpsUrl(rawUrl: string): boolean {
