@@ -208,6 +208,11 @@ const EN = {
   privacy_gmail_title: 'Check Gmail (optional, read-only)',
   privacy_gmail_body:
     'When you click "Check Gmail", DueDay loads Google Identity Services (accounts.google.com) on demand and requests strictly read-only access (gmail.readonly) with no backend server and no client secret.\n\n• The OAuth access token is kept only in browser RAM (memory) and is cleared when you close or reload the tab — it is never saved to localStorage, IndexedDB, or JSON backups.\n• Both read and unread emails from the last 14 days (up to 40 per check) are scanned; Gmail messages are NEVER modified or marked as read.\n• Already processed email IDs are skipped locally (if AI fails, those emails stay unmarked for retry). Local spam and keyword filters select only potential deadline emails before sending batched requests to Gemini.',
+  privacy_browser_limits_title: 'Browser & PWA limitations',
+  privacy_browser_limits_body:
+    'Unlike the Android app, browsers (especially iOS Safari and mobile browsers) restrict background execution for static web apps without a backend server:\n\n• Automatic background Gmail checks are NOT available in the browser (the OAuth token exists only while the tab is open). Checking Gmail always runs manually when you open DueDay and tap "Check Gmail".\n• Scheduled local background reminders/notifications when the browser is closed are not reliably supported across browsers, so DueDay Web does not promise background alarms.',
+  settings_browser_limits_short:
+    'Browsers restrict background work for static sites without a server: automatic background Gmail polling and scheduled offline reminders when the tab is closed are not available here — Gmail checks run manually when you tap "Check Gmail".',
   privacy_github_title: 'GitHub Pages hosting',
   privacy_github_body:
     'This static site is hosted on GitHub Pages. When you load the page, GitHub may record standard server logs including visitor IP addresses.',
@@ -786,6 +791,11 @@ const RU: Record<TranslationKey, string> = {
   privacy_gmail_title: 'Проверка Gmail (по желанию, только чтение)',
   privacy_gmail_body:
     'При нажатии «Проверить Gmail» скрипт Google Identity Services (accounts.google.com) загружается по запросу и запрашивает доступ строго только на чтение (gmail.readonly), без собственного сервера и без client secret.\n\n• Токен OAuth хранится только в оперативной памяти браузера и исчезает при закрытии/перезагрузке вкладки — он не записывается в localStorage, IndexedDB или JSON-бэкапы.\n• Проверяются прочитанные и непрочитанные письма за последние 14 дней (до 40 за запуск); письма в Gmail НЕ изменяются и не помечаются прочитанными.\n• Уже обработанные письма пропускаются по ID (при ошибке ИИ письма не помечаются и повторятся при следующей проверке). Локальные фильтры спама и ключевых слов отбирают только кандидатов перед пакетной отправкой в Gemini.',
+  privacy_browser_limits_title: 'Ограничения браузера и PWA',
+  privacy_browser_limits_body:
+    'В отличие от Android-приложения, браузеры (особенно Safari на iOS и мобильные браузеры) ограничивают фоновую работу статических сайтов без сервера:\n\n• Автоматическая фоновая проверка Gmail в браузере недоступна (токен OAuth живёт только пока открыта вкладка). Проверка почты запускается вручную кнопкой «Проверить Gmail».\n• Надёжные фоновые напоминания и push-уведомления по расписанию при закрытом браузере в статической веб-версии без сервера не гарантируются, поэтому фоновые уведомления здесь не обещаются.',
+  settings_browser_limits_short:
+    'Браузеры ограничивают фоновую работу сайтов без сервера: автопроверка Gmail в фоне и напоминания по расписанию при закрытой вкладке здесь недоступны — почта проверяется вручную кнопкой «Проверить Gmail».',
   privacy_github_title: 'Хостинг на GitHub Pages',
   privacy_github_body:
     'Сайт размещён на GitHub Pages. При открытии сайта GitHub может записывать технические логи, включая IP-адреса посетителей.',
@@ -1351,6 +1361,11 @@ const TR: Record<TranslationKey, string> = {
   privacy_gmail_title: "Gmail'i kontrol et (isteğe bağlı, salt okunur)",
   privacy_gmail_body:
     '"Gmail\'i kontrol et" düğmesine dokunduğunuzda DueDay, Google Identity Services (accounts.google.com) betiğini yalnızca o anda yükler ve sunucu veya client secret olmadan yalnızca okuma izni (gmail.readonly) ister.\n\n• OAuth belirteci yalnızca tarayıcı belleğinde (RAM) saklanır ve sekme kapatıldığında veya yenilendiğinde silinir; localStorage, IndexedDB veya JSON yedeklerine yazılmaz.\n• Son 14 gündeki okunmuş ve okunmamış e-postalar (kontrol başına en fazla 40) taranır; Gmail mesajları ASLA değiştirilmez veya okundu olarak işaretlenmez.\n• Daha önce işlenen e-posta kimlikleri yerel olarak atlanır (yapay zeka hatasında işaretlenmez ve yeniden denenir). Yerel spam ve anahtar kelime filtreleri yalnızca son teslim adaylarını gruplar halinde Gemini analizine gönderir.',
+  privacy_browser_limits_title: 'Tarayıcı ve PWA sınırlamaları',
+  privacy_browser_limits_body:
+    'Android uygulamasından farklı olarak tarayıcılar (özellikle iOS Safari ve mobil tarayıcılar), sunucusuz statik web uygulamalarının arka planda çalışmasını sınırlar:\n\n• Tarayıcıda otomatik arka plan Gmail kontrolü yapılamaz (OAuth belirteci yalnızca sekme açıkken bellekte kalır). E-posta taraması her zaman "Gmail\'i kontrol et" düğmesiyle manuel başlatılır.\n• Tarayıcı kapalıyken zamanlanmış yerel hatırlatma/bildirimler tarayıcılarda güvenilir şekilde desteklenmediği için web sürümünde arka plan bildirimleri vaat edilmez.',
+  settings_browser_limits_short:
+    'Tarayıcılar sunucusuz sitelerde arka plan işlemlerini sınırlar: sekme kapalıyken otomatik Gmail taraması ve zamanlanmış hatırlatmalar burada çalışmaz; Gmail kontrolü manuel olarak başlatılır.',
   privacy_github_title: 'GitHub Pages barındırma',
   privacy_github_body:
     'Bu statik site GitHub Pages üzerinde barındırılır. Sayfa açıldığında GitHub, ziyaretçi IP adresleri dahil standart erişim kayıtlarını tutabilir.',

@@ -53,6 +53,13 @@ export function PrivacyScreen({ onOpenSettings }: PrivacyScreenProps) {
       </section>
 
       <section className="card col" style={{ gap: 8 }}>
+        <h3 className="settings-card-title">{t('privacy_browser_limits_title')}</h3>
+        <p className="text-sm text-muted" style={{ margin: 0, whiteSpace: 'pre-line' }}>
+          {t('privacy_browser_limits_body')}
+        </p>
+      </section>
+
+      <section className="card col" style={{ gap: 8 }}>
         <h3 className="settings-card-title">{t('privacy_github_title')}</h3>
         <p className="text-sm text-muted" style={{ margin: 0 }}>
           {t('privacy_github_body')}

@@ -320,6 +320,17 @@ export function SettingsScreen({
         </div>
       </section>
 
+      {/* Honest browser background limitations notice */}
+      <section className="card col" style={{ gap: 6 }}>
+        <div className="row" style={{ gap: 8 }}>
+          <Icon name="schedule" size={18} style={{ color: 'var(--accent)' }} />
+          <h2 className="settings-card-title">{t('privacy_browser_limits_title')}</h2>
+        </div>
+        <p className="text-xs text-muted" style={{ margin: 0, whiteSpace: 'pre-line' }}>
+          {t('settings_browser_limits_short')}
+        </p>
+      </section>
+
       {/* Privacy page link */}
       <section className="card col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 8 }}>
