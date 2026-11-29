@@ -13,9 +13,10 @@ import {
   type StudySubject,
   type StudySubjectWithComponents,
 } from '../types/models';
+import { normalizeDebtFields, normalizeDebtRecord } from '../utils/debtHelper';
 
 const DB_NAME = 'dueday_web_database';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const PROCESSED_EMAIL_RETENTION_MS = 60 * 24 * 60 * 60 * 1000;
 
 export const STORES = {
@@ -115,6 +116,20 @@ function openDatabase(): Promise<IDBDatabase> {
           if (normTitle === 'soliclub' && normUrl.includes('soliclub.com')) {
             cursor.delete();
           }
+          cursor.continue();
+        };
+      }
+
+      // Migration -> v5: backfill direction, amountValue, currency on existing debts without data loss
+      if (event.oldVersion > 0 && event.oldVersion < 5 && request.transaction) {
+        const debtsStore = request.transaction.objectStore(STORES.DEBTS);
+        const cursorReq = debtsStore.openCursor();
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          const record = cursor.value as Partial<Debt> & { id: number };
+          const normalized = normalizeDebtRecord(record);
+          cursor.update(normalized);
           cursor.continue();
         };
       }
@@ -318,21 +333,23 @@ export const dbApi = {
 
   // Debts
   getAllDebts: async (): Promise<Debt[]> => {
-    const items = await getAllFromStore<Debt>(STORES.DEBTS);
-    return items.sort((a, b) => Number(a.isRepaid) - Number(b.isRepaid) || b.id - a.id);
+    const items = await getAllFromStore<Partial<Debt> & { id: number }>(STORES.DEBTS);
+    return items
+      .map(normalizeDebtRecord)
+      .sort((a, b) => Number(a.isRepaid) - Number(b.isRepaid) || b.id - a.id);
   },
 
   getAllDebtsAsc: async (): Promise<Debt[]> => {
-    const items = await getAllFromStore<Debt>(STORES.DEBTS);
-    return items.sort((a, b) => a.id - b.id);
+    const items = await getAllFromStore<Partial<Debt> & { id: number }>(STORES.DEBTS);
+    return items.map(normalizeDebtRecord).sort((a, b) => a.id - b.id);
   },
 
   addDebt: async (item: Omit<Debt, 'id'>): Promise<number> => {
-    return addToStore<Debt>(STORES.DEBTS, item);
+    return addToStore<Debt>(STORES.DEBTS, normalizeDebtFields(item));
   },
 
   updateDebt: async (item: Debt): Promise<void> => {
-    return putInStore(STORES.DEBTS, item);
+    return putInStore(STORES.DEBTS, normalizeDebtRecord(item));
   },
 
   deleteDebt: async (id: number): Promise<void> => {

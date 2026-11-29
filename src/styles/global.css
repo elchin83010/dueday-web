@@ -494,6 +494,44 @@ a {
   color: var(--on-error-container);
 }
 
+.badge--success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+/* Debts Totals Card */
+.debt-totals-card {
+  background: var(--surface-variant);
+}
+
+.debt-totals-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.debt-totals-box {
+  background: var(--surface);
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.debt-total-value {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.debt-total-value--in {
+  color: var(--success);
+}
+
+.debt-total-value--out {
+  color: var(--error);
+}
+
 .badge--amber {
   background: var(--amber-bg);
   color: var(--amber);

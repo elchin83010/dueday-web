@@ -13,9 +13,15 @@ import {
   type StudySubjectBackup,
 } from '../types/models';
 import { normalizePriority } from './dateAndPriority';
+import {
+  effectiveAmountValue,
+  effectiveCurrency,
+  effectiveDirection,
+  normalizeDebtFields,
+} from './debtHelper';
 
 const BACKUP_APP_NAME = 'DueDay';
-const CURRENT_BACKUP_VERSION = 2;
+const CURRENT_BACKUP_VERSION = 4;
 
 export type BackupValidationErrorCode =
   | 'EMPTY_FILE'
@@ -120,10 +126,15 @@ export function backupToJsonString(data: BackupData): string {
       dueDate: debt.dueDate,
       note: debt.note,
       isRepaid: debt.isRepaid,
+      direction: effectiveDirection(debt),
+      amountValue: effectiveAmountValue(debt),
+      currency: effectiveCurrency(debt),
     })),
     quickLinks: data.quickLinks.map((link) => ({
       title: link.title,
       url: link.url,
+      linkType: 'URL',
+      packageName: '',
     })),
     studySubjects: data.studySubjects.map((entry) => ({
       name: entry.subject.name,
@@ -293,33 +304,50 @@ export function parseAndValidateBackup(rawJson: string): BackupValidationResult 
     });
   }
 
-  // Validate debts
+  // Validate debts (supports v1/v2 legacy format and v3/v4 direction + amountValue + currency)
   const debts: Array<Omit<Debt, 'id'>> = [];
   for (const rawItem of parsed.debts as unknown[]) {
     if (!isRecord(rawItem)) return { ok: false, error: 'CORRUPTED_DATA' };
     const borrower = optString(rawItem, 'borrower');
     const lender = optString(rawItem, 'lender');
     const amount = optString(rawItem, 'amount');
-    if (!borrower || !lender || !amount) {
+    let rawAmountValue: number | null = null;
+    if (rawItem.amountValue !== undefined && rawItem.amountValue !== null) {
+      const num = optNumber(rawItem, 'amountValue', Number.NaN);
+      if (Number.isFinite(num) && num >= 0) {
+        rawAmountValue = num;
+      }
+    }
+    if (!borrower || !lender || (!amount && rawAmountValue === null)) {
       return { ok: false, error: 'CORRUPTED_DATA' };
     }
-    debts.push({
-      borrower,
-      lender,
-      amount,
-      dueDate: optString(rawItem, 'dueDate'),
-      note: optString(rawItem, 'note'),
-      isRepaid: optBoolean(rawItem, 'isRepaid', false),
-    });
+    debts.push(
+      normalizeDebtFields({
+        borrower,
+        lender,
+        amount,
+        dueDate: optString(rawItem, 'dueDate'),
+        note: optString(rawItem, 'note'),
+        isRepaid: optBoolean(rawItem, 'isRepaid', false),
+        direction: optString(rawItem, 'direction') || null,
+        amountValue: rawAmountValue,
+        currency: optString(rawItem, 'currency'),
+      })
+    );
   }
 
-  // Validate quickLinks
+  // Validate quickLinks (on Web, skip Android-only linkType === 'APP' shortcuts gracefully)
   const quickLinks: Array<Omit<QuickLink, 'id'>> = [];
   for (const rawItem of parsed.quickLinks as unknown[]) {
     if (!isRecord(rawItem)) return { ok: false, error: 'CORRUPTED_DATA' };
     const title = optString(rawItem, 'title');
+    if (!title) return { ok: false, error: 'CORRUPTED_DATA' };
+    const linkType = optString(rawItem, 'linkType').toUpperCase();
+    if (linkType === 'APP') {
+      continue;
+    }
     const url = optString(rawItem, 'url');
-    if (!title || (url && !hasHttpsPrefix(url))) {
+    if (url && !hasHttpsPrefix(url)) {
       return { ok: false, error: 'CORRUPTED_DATA' };
     }
     quickLinks.push({ title, url });

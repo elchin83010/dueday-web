@@ -65,6 +65,9 @@ export interface PersonalPlan {
   urgency: PlanUrgency;
 }
 
+export type DebtDirection = 'OWED_TO_ME' | 'I_OWE';
+export type DebtDirectionFilter = 'ALL' | 'OWED_TO_ME' | 'I_OWE';
+
 export interface Debt {
   id: number;
   borrower: string;
@@ -73,6 +76,9 @@ export interface Debt {
   dueDate: string;
   note: string;
   isRepaid: boolean;
+  direction: DebtDirection;
+  amountValue: number | null;
+  currency: string;
 }
 
 export interface QuickLink {
