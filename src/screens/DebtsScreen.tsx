@@ -46,23 +46,24 @@ export function DebtsScreen({
   const expandable = useExpandableCardRegistry();
 
   const totals = useMemo(() => calculateDebtTotals(debts), [debts]);
-  const activeCount = useMemo(() => debts.filter((d) => !d.isRepaid).length, [debts]);
-  const repaidCount = debts.length - activeCount;
 
-  const owedToMeCount = useMemo(
-    () => debts.filter((d) => effectiveDirection(d) === 'OWED_TO_ME').length,
-    [debts]
+  // Android parity: status filter counts are scoped to the selected direction filter!
+  const directionFilteredDebts = useMemo(() => {
+    if (directionFilter === 'ALL') return debts;
+    return debts.filter((d) => effectiveDirection(d) === directionFilter);
+  }, [debts, directionFilter]);
+
+  const activeCount = useMemo(
+    () => directionFilteredDebts.filter((d) => !d.isRepaid).length,
+    [directionFilteredDebts]
   );
-  const iOweCount = debts.length - owedToMeCount;
+  const repaidCount = directionFilteredDebts.length - activeCount;
 
   const filteredDebts = useMemo(() => {
-    return debts.filter((d) => {
-      if (filter === 'ACTIVE' && d.isRepaid) return false;
-      if (filter === 'REPAID' && !d.isRepaid) return false;
-      if (directionFilter !== 'ALL' && effectiveDirection(d) !== directionFilter) return false;
-      return true;
-    });
-  }, [debts, filter, directionFilter]);
+    if (filter === 'ACTIVE') return directionFilteredDebts.filter((d) => !d.isRepaid);
+    if (filter === 'REPAID') return directionFilteredDebts.filter((d) => d.isRepaid);
+    return directionFilteredDebts;
+  }, [directionFilteredDebts, filter]);
 
   const emptyKey =
     filter === 'ALL'
@@ -71,43 +72,55 @@ export function DebtsScreen({
         ? 'debts_empty_active'
         : 'debts_empty_repaid';
 
-  const hasTotalsContent =
-    totals.owedToMe.length > 0 || totals.iOwe.length > 0 || totals.unparsedActiveCount > 0;
+  const formatTotalsLine = (items: CurrencyTotal[]) => {
+    if (items.length === 0) return t('debt_totals_zero');
+    return items.map((entry) => formatDebtAmount(entry.total, entry.currency)).join(' • ');
+  };
 
   return (
     <div className="page-container">
-      {/* Active Totals Card */}
-      {hasTotalsContent && (
-        <section className="card col debt-totals-card" style={{ gap: 10 }}>
-          <div className="row-between">
-            <strong style={{ fontSize: 14 }}>{t('debt_totals_title')}</strong>
-            <span className="text-xs text-muted">{t('debt_filter_active', activeCount)}</span>
-          </div>
-          <div className="debt-totals-grid">
-            <TotalsColumn
-              label={t('debt_owed_to_me')}
-              items={totals.owedToMe}
-              accentClass="debt-total-value--in"
-              emptyText={t('debt_totals_zero')}
-            />
-            <TotalsColumn
-              label={t('debt_i_owe')}
-              items={totals.iOwe}
-              accentClass="debt-total-value--out"
-              emptyText={t('debt_totals_zero')}
-            />
-          </div>
+      {/* Active Totals Card (always visible, matching Android DebtTotalsCard) */}
+      <section className="card col debt-totals-card" style={{ gap: 10 }}>
+        <div className="row-between" style={{ gap: 8 }}>
+          <strong style={{ fontSize: 14, color: 'var(--on-surface)' }}>
+            {t('debt_totals_title')}
+          </strong>
           {totals.unparsedActiveCount > 0 && (
             <span className="text-xs text-muted">
-              {t('debt_totals_unparsed_hint', totals.unparsedActiveCount)}
+              {t('debt_totals_unparsed_note', totals.unparsedActiveCount)}
             </span>
           )}
-        </section>
-      )}
+        </div>
+        <div className="debt-totals-grid">
+          <div className="col" style={{ gap: 2, minWidth: 0 }}>
+            <span className="text-xs" style={{ fontWeight: 600, color: 'var(--accent)' }}>
+              {t('debt_owed_to_me')}
+            </span>
+            <span
+              className="text-sm"
+              style={{ fontWeight: 700, color: 'var(--on-surface)', wordBreak: 'break-word' }}
+            >
+              {formatTotalsLine(totals.owedToMe)}
+            </span>
+          </div>
+          <div className="col" style={{ gap: 2, minWidth: 0 }}>
+            <span className="text-xs" style={{ fontWeight: 600, color: 'var(--error)' }}>
+              {t('debt_i_owe')}
+            </span>
+            <span
+              className="text-sm"
+              style={{ fontWeight: 700, color: 'var(--on-surface)', wordBreak: 'break-word' }}
+            >
+              {formatTotalsLine(totals.iOwe)}
+            </span>
+          </div>
+        </div>
+      </section>
 
       <button
         type="button"
         className="btn btn--primary btn--full"
+        style={{ minHeight: 44 }}
         onClick={() => {
           setEditingDebt(null);
           setDialogOpen(true);
@@ -117,39 +130,41 @@ export function DebtsScreen({
         <span>{t('btn_add_debt')}</span>
       </button>
 
-      {/* Direction filter */}
-      <div className="chip-scroll">
-        <button
-          type="button"
-          className={`chip ${directionFilter === 'ALL' ? 'selected' : ''}`}
-          onClick={() => setDirectionFilter('ALL')}
-        >
-          {t('debt_filter_all', debts.length)}
-        </button>
-        <button
-          type="button"
-          className={`chip ${directionFilter === 'OWED_TO_ME' ? 'selected' : ''}`}
-          onClick={() => setDirectionFilter('OWED_TO_ME')}
-        >
-          {t('debt_dir_filter_owed_to_me', owedToMeCount)}
-        </button>
-        <button
-          type="button"
-          className={`chip ${directionFilter === 'I_OWE' ? 'selected' : ''}`}
-          onClick={() => setDirectionFilter('I_OWE')}
-        >
-          {t('debt_dir_filter_i_owe', iOweCount)}
-        </button>
+      {/* Direction filter: 3-segment M3 SingleChoiceSegmentedButtonRow */}
+      <div className="segmented-control segmented-control--3" role="tablist">
+        {(
+          [
+            { value: 'ALL', label: t('debt_direction_all') },
+            { value: 'OWED_TO_ME', label: t('debt_owed_to_me') },
+            { value: 'I_OWE', label: t('debt_i_owe') },
+          ] as const
+        ).map((opt) => {
+          const selected = directionFilter === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              className={`segmented-btn ${selected ? 'active' : ''}`}
+              style={{ fontSize: 12.5, paddingInline: 6 }}
+              onClick={() => setDirectionFilter(opt.value)}
+            >
+              {selected && <Icon name="check" size={15} />}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{opt.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Status filter */}
-      <div className="chip-scroll">
+      {/* Status filter: wrapping FlowRow chips scoped to directionFilteredDebts */}
+      <div className="chip-row">
         <button
           type="button"
           className={`chip ${filter === 'ALL' ? 'selected' : ''}`}
           onClick={() => setFilter('ALL')}
         >
-          {t('debt_status_all')}
+          {t('debt_filter_all', directionFilteredDebts.length)}
         </button>
         <button
           type="button"
@@ -173,7 +188,7 @@ export function DebtsScreen({
           <span>{t(emptyKey)}</span>
         </div>
       ) : (
-        <div className="col" style={{ gap: 8 }}>
+        <div className="cards-grid">
           {filteredDebts.map((debt) => {
             const cardKey = `debt_${debt.id}`;
             const sig = buildCardContentSignature(debt.borrower, debt.lender, debt.note);
@@ -239,42 +254,6 @@ export function DebtsScreen({
   );
 }
 
-function TotalsColumn({
-  label,
-  items,
-  accentClass,
-  emptyText,
-}: {
-  label: string;
-  items: CurrencyTotal[];
-  accentClass: string;
-  emptyText: string;
-}) {
-  return (
-    <div className="debt-totals-box col" style={{ gap: 4 }}>
-      <span className="text-xs text-muted" style={{ fontWeight: 600 }}>
-        {label}
-      </span>
-      {items.length === 0 ? (
-        <span className="text-sm text-muted" style={{ fontWeight: 600 }}>
-          {emptyText}
-        </span>
-      ) : (
-        <div className="col" style={{ gap: 2 }}>
-          {items.map((entry) => (
-            <span
-              key={entry.currency || 'none'}
-              className={`debt-total-value ${accentClass}`}
-            >
-              {formatDebtAmount(entry.total, entry.currency)}
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function DebtCard({
   debt,
   isExpanded,
@@ -305,24 +284,23 @@ function DebtCard({
     <article
       ref={containerRef}
       className={`card card--interactive col ${debt.isRepaid ? 'card--muted' : ''}`}
-      style={{ padding: 12, gap: 6 }}
+      style={{ padding: 14, gap: 6 }}
       onClick={onEdit}
     >
       <div className="row-between" style={{ gap: 8, alignItems: 'flex-start' }}>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <span
-            className={`badge ${
-              debt.isRepaid
-                ? 'badge--secondary'
-                : dir === 'I_OWE'
-                  ? 'badge--danger'
-                  : 'badge--success'
-            }`}
-          >
+          {/* Badge 1: Direction (Android parity: tertiaryContainer for I_OWE, primaryContainer for OWED_TO_ME) */}
+          <span className={`badge ${dir === 'I_OWE' ? 'badge--tertiary' : 'badge--primary'}`}>
             {t(dir === 'I_OWE' ? 'debt_i_owe' : 'debt_owed_to_me')}
           </span>
-          {debt.isRepaid && (
+          {/* Badge 2: Status (Repaid or Unpaid with clock icon) */}
+          {debt.isRepaid ? (
             <span className="badge badge--secondary">{t('debt_status_repaid')}</span>
+          ) : (
+            <span className="badge badge--danger">
+              <Icon name="schedule" size={12} />
+              <span>{t('debt_status_unpaid')}</span>
+            </span>
           )}
         </div>
 
@@ -330,11 +308,7 @@ function DebtCard({
           style={{
             fontSize: 19,
             fontWeight: 700,
-            color: debt.isRepaid
-              ? 'var(--on-surface-variant)'
-              : dir === 'I_OWE'
-                ? 'var(--error)'
-                : 'var(--success)',
+            color: debt.isRepaid ? 'var(--outline)' : 'var(--accent)',
             textDecoration: debt.isRepaid ? 'line-through' : 'none',
             whiteSpace: 'nowrap',
             flexShrink: 0,
@@ -442,23 +416,29 @@ function AddEditDebtDialog({
     ? effectiveDirection(initialDebt)
     : 'OWED_TO_ME';
   const isLegacyThirdParty = Boolean(
-    initialDebt && !isSelfName(initialDebt.borrower) && !isSelfName(initialDebt.lender)
+    initialDebt &&
+      initialDebt.borrower.trim().length > 0 &&
+      initialDebt.lender.trim().length > 0 &&
+      !isSelfName(initialDebt.borrower) &&
+      !isSelfName(initialDebt.lender)
   );
-  const initialCounterparty = initialDebt
-    ? initialDirection === 'I_OWE'
-      ? initialDebt.lender
-      : initialDebt.borrower
-    : '';
+  const initialCounterparty = (() => {
+    if (!initialDebt) return '';
+    if (isSelfName(initialDebt.borrower) && !isSelfName(initialDebt.lender)) {
+      return initialDebt.lender;
+    }
+    if (isSelfName(initialDebt.lender) && !isSelfName(initialDebt.borrower)) {
+      return initialDebt.borrower;
+    }
+    return initialDirection === 'I_OWE' ? initialDebt.lender : initialDebt.borrower;
+  })();
+
   const initialValue = initialDebt ? effectiveAmountValue(initialDebt) : null;
-  const initialCurrency = initialDebt
-    ? effectiveCurrency(initialDebt)
-    : language === 'tr'
-      ? 'TRY'
-      : language === 'ru'
-        ? 'RUB'
-        : 'USD';
+  const localeDefaultCurrency = language === 'tr' ? 'TRY' : language === 'ru' ? 'RUB' : 'USD';
+  const resolvedInitialCurrency =
+    (initialDebt ? effectiveCurrency(initialDebt) : '') || localeDefaultCurrency;
   const isPredefinedCurrency = (SUPPORTED_CURRENCIES as readonly string[]).includes(
-    initialCurrency
+    resolvedInitialCurrency
   );
 
   const [direction, setDirection] = useState<DebtDirection>(initialDirection);
@@ -469,10 +449,10 @@ function AddEditDebtDialog({
     initialValue !== null ? formatEditableNumber(initialValue) : ''
   );
   const [selectedCurrencyChip, setSelectedCurrencyChip] = useState<string>(
-    isPredefinedCurrency ? initialCurrency : ''
+    isPredefinedCurrency ? resolvedInitialCurrency : ''
   );
   const [customCurrency, setCustomCurrency] = useState<string>(
-    isPredefinedCurrency ? '' : initialCurrency
+    isPredefinedCurrency ? '' : resolvedInitialCurrency
   );
   const [dueDate, setDueDate] = useState(initialDebt?.dueDate ?? '');
   const [note, setNote] = useState(initialDebt?.note ?? '');
@@ -517,7 +497,7 @@ function AddEditDebtDialog({
           : counterparty.trim();
 
       const finalAmountValue = parsedAmount;
-      const finalCurrency = resolvedCurrency;
+      const finalCurrency = finalAmountValue !== null ? resolvedCurrency : '';
       const finalAmountText =
         finalAmountValue !== null
           ? formatDebtAmount(finalAmountValue, finalCurrency)
@@ -578,7 +558,8 @@ function AddEditDebtDialog({
               className={`segmented-btn ${direction === 'OWED_TO_ME' ? 'active' : ''}`}
               onClick={() => setDirection('OWED_TO_ME')}
             >
-              {t('debt_owed_to_me')}
+              {direction === 'OWED_TO_ME' && <Icon name="check" size={16} />}
+              <span>{t('debt_owed_to_me')}</span>
             </button>
             <button
               type="button"
@@ -587,7 +568,8 @@ function AddEditDebtDialog({
               className={`segmented-btn ${direction === 'I_OWE' ? 'active' : ''}`}
               onClick={() => setDirection('I_OWE')}
             >
-              {t('debt_i_owe')}
+              {direction === 'I_OWE' && <Icon name="check" size={16} />}
+              <span>{t('debt_i_owe')}</span>
             </button>
           </div>
 
@@ -595,25 +577,35 @@ function AddEditDebtDialog({
             <>
               <label className="field">
                 <span className="field-label">{t('label_borrower_required')}</span>
-                <input
-                  type="text"
-                  className="input"
-                  value={borrower}
-                  onChange={(e) => setBorrower(e.target.value)}
-                  placeholder={t('placeholder_borrower')}
-                  autoFocus
-                />
+                <div className="input-with-icon">
+                  <span className="input-with-icon__icon">
+                    <Icon name="person" size={18} />
+                  </span>
+                  <input
+                    type="text"
+                    className="input"
+                    value={borrower}
+                    onChange={(e) => setBorrower(e.target.value)}
+                    placeholder={t('placeholder_borrower')}
+                    autoFocus
+                  />
+                </div>
               </label>
 
               <label className="field">
                 <span className="field-label">{t('label_lender_required')}</span>
-                <input
-                  type="text"
-                  className="input"
-                  value={lender}
-                  onChange={(e) => setLender(e.target.value)}
-                  placeholder={t('placeholder_lender')}
-                />
+                <div className="input-with-icon">
+                  <span className="input-with-icon__icon">
+                    <Icon name="person" size={18} />
+                  </span>
+                  <input
+                    type="text"
+                    className="input"
+                    value={lender}
+                    onChange={(e) => setLender(e.target.value)}
+                    placeholder={t('placeholder_lender')}
+                  />
+                </div>
               </label>
             </>
           ) : (
@@ -625,34 +617,48 @@ function AddEditDebtDialog({
                     : 'debt_label_who_i_owe'
                 )}
               </span>
-              <input
-                type="text"
-                className="input"
-                value={counterparty}
-                onChange={(e) => setCounterparty(e.target.value)}
-                placeholder={t('placeholder_borrower')}
-                autoFocus
-              />
+              <div className="input-with-icon">
+                <span className="input-with-icon__icon">
+                  <Icon name="person" size={18} />
+                </span>
+                <input
+                  type="text"
+                  className="input"
+                  value={counterparty}
+                  onChange={(e) => setCounterparty(e.target.value)}
+                  placeholder={t('debt_placeholder_counterparty')}
+                  autoFocus
+                />
+              </div>
             </label>
           )}
 
           {/* Numeric amount */}
           <label className="field">
             <span className="field-label">{t('label_amount_required')}</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              className={`input ${showAmountError ? 'input--error' : ''}`}
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              placeholder={t('debt_placeholder_numeric_amount')}
-            />
+            <div className="input-with-icon">
+              <span className="input-with-icon__icon">
+                <Icon name="debts" size={18} />
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                className={`input ${showAmountError ? 'error' : ''}`}
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                placeholder={
+                  hasLegacyUnparsedFallback && initialDebt
+                    ? initialDebt.amount
+                    : t('debt_placeholder_numeric_amount')
+                }
+              />
+            </div>
             {showAmountError && (
               <span className="field-error">{t('debt_error_invalid_amount')}</span>
             )}
           </label>
 
-          {/* Currency selector */}
+          {/* Currency selector (Android format: "₽ RUB") */}
           <div className="field">
             <span className="field-label">{t('debt_label_currency')}</span>
             <div className="chip-row">
@@ -661,12 +667,9 @@ function AddEditDebtDialog({
                   key={code}
                   type="button"
                   className={`chip ${selectedCurrencyChip === code ? 'selected' : ''}`}
-                  onClick={() => {
-                    setSelectedCurrencyChip(code);
-                    setCustomCurrency('');
-                  }}
+                  onClick={() => setSelectedCurrencyChip(code)}
                 >
-                  {code} {currencySymbol(code)}
+                  {currencySymbol(code)} {code}
                 </button>
               ))}
               <button
@@ -678,34 +681,41 @@ function AddEditDebtDialog({
               </button>
             </div>
             {selectedCurrencyChip === '' && (
-              <input
-                type="text"
-                className="input"
-                style={{ marginTop: 4 }}
-                value={customCurrency}
-                onChange={(e) => setCustomCurrency(e.target.value)}
-                placeholder={t('debt_placeholder_custom_currency')}
-                maxLength={10}
-              />
+              <label className="field" style={{ marginTop: 6 }}>
+                <span className="field-label">{t('label_debt_custom_currency')}</span>
+                <input
+                  type="text"
+                  className="input"
+                  value={customCurrency}
+                  onChange={(e) => setCustomCurrency(e.target.value)}
+                  placeholder={t('debt_placeholder_custom_currency')}
+                />
+              </label>
             )}
           </div>
 
           <label className="field">
             <span className="field-label">{t('label_debt_due_date')}</span>
-            <input
-              type="text"
-              className="input"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              placeholder={t('placeholder_debt_due_date')}
-            />
+            <div className="input-with-icon">
+              <span className="input-with-icon__icon">
+                <Icon name="schedule" size={18} />
+              </span>
+              <input
+                type="text"
+                className="input"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                placeholder={t('placeholder_debt_due_date')}
+              />
+            </div>
           </label>
 
           <label className="field">
             <span className="field-label">{t('label_debt_note')}</span>
-            <input
-              type="text"
-              className="input"
+            <textarea
+              className="textarea"
+              rows={2}
+              style={{ minHeight: 60 }}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={t('placeholder_debt_note')}

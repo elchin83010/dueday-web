@@ -314,9 +314,10 @@ export function parseAndValidateBackup(rawJson: string): BackupValidationResult 
     let rawAmountValue: number | null = null;
     if (rawItem.amountValue !== undefined && rawItem.amountValue !== null) {
       const num = optNumber(rawItem, 'amountValue', Number.NaN);
-      if (Number.isFinite(num) && num >= 0) {
-        rawAmountValue = num;
+      if (!Number.isFinite(num) || num < 0) {
+        return { ok: false, error: 'CORRUPTED_DATA' };
       }
+      rawAmountValue = num;
     }
     if (!borrower || !lender || (!amount && rawAmountValue === null)) {
       return { ok: false, error: 'CORRUPTED_DATA' };
@@ -336,14 +337,15 @@ export function parseAndValidateBackup(rawJson: string): BackupValidationResult 
     );
   }
 
-  // Validate quickLinks (on Web, skip Android-only linkType === 'APP' shortcuts gracefully)
+  // Validate quickLinks (on Web, skip Android-only APP shortcuts gracefully)
   const quickLinks: Array<Omit<QuickLink, 'id'>> = [];
   for (const rawItem of parsed.quickLinks as unknown[]) {
     if (!isRecord(rawItem)) return { ok: false, error: 'CORRUPTED_DATA' };
     const title = optString(rawItem, 'title');
     if (!title) return { ok: false, error: 'CORRUPTED_DATA' };
     const linkType = optString(rawItem, 'linkType').toUpperCase();
-    if (linkType === 'APP') {
+    const packageName = optString(rawItem, 'packageName');
+    if (linkType === 'APP' || (!linkType && packageName !== '')) {
       continue;
     }
     const url = optString(rawItem, 'url');

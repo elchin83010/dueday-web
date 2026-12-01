@@ -122,6 +122,7 @@ export function parseNumericInput(raw: string): number | null {
     normalized = compact.replace(/,/g, '.');
   }
 
+  if (!/^\d+(?:\.\d+)?$/.test(normalized)) return null;
   const parsed = Number(normalized);
   if (!Number.isFinite(parsed) || parsed < 0) return null;
   return parsed;

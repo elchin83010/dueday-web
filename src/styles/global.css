@@ -1391,6 +1391,10 @@ a {
   min-height: 44px;
 }
 
+.segmented-control--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .segmented-btn {
   display: inline-flex;
   align-items: center;
