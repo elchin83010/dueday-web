@@ -78,8 +78,18 @@ export function ScheduleSection({
     buildCurrentWeekDays(new Date(), true)
   );
 
-  // Touch swipe tracking for day view
+  // Touch swipe tracking with drag feedback & slide direction (Android HorizontalPager parity)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [swipeDragX, setSwipeDragX] = useState(0);
+  const [slideDir, setSlideDir] = useState<'left' | 'right' | null>(null);
+  const prevDayRef = useRef(selectedDay);
+
+  useEffect(() => {
+    if (prevDayRef.current !== selectedDay) {
+      setSlideDir(selectedDay > prevDayRef.current ? 'left' : 'right');
+      prevDayRef.current = selectedDay;
+    }
+  }, [selectedDay]);
 
   // Live refresh every 30s
   useEffect(() => {
@@ -138,17 +148,31 @@ export function ScheduleSection({
     const touch = e.touches[0];
     if (!touch) return;
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    setSwipeDragX(0);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const start = touchStartRef.current;
+    const touch = e.touches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      const resist = (dx < 0 && selectedDay === 7) || (dx > 0 && selectedDay === 1) ? 0.25 : 0.65;
+      setSwipeDragX(Math.max(-90, Math.min(90, dx * resist)));
+    }
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     const start = touchStartRef.current;
     touchStartRef.current = null;
+    setSwipeDragX(0);
     if (!start) return;
     const touch = e.changedTouches[0];
     if (!touch) return;
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
-    if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+    if (Math.abs(dx) >= 52 && Math.abs(dx) > Math.abs(dy) * 1.3) {
       if (dx < 0 && selectedDay < 7) {
         onSelectDay(selectedDay + 1);
       } else if (dx > 0 && selectedDay > 1) {
@@ -169,7 +193,8 @@ export function ScheduleSection({
             className={`segmented-btn ${!isWeekView ? 'active' : ''}`}
             onClick={() => onToggleWeekView(false)}
           >
-            {t('schedule_view_day')}
+            {!isWeekView && <Icon name="check" size={16} />}
+            <span>{t('schedule_view_day')}</span>
           </button>
           <button
             type="button"
@@ -178,7 +203,8 @@ export function ScheduleSection({
             className={`segmented-btn ${isWeekView ? 'active' : ''}`}
             onClick={() => onToggleWeekView(true)}
           >
-            {t('schedule_view_week')}
+            {isWeekView && <Icon name="check" size={16} />}
+            <span>{t('schedule_view_week')}</span>
           </button>
         </div>
 
@@ -239,12 +265,7 @@ export function ScheduleSection({
       </div>
 
       {!isWeekView ? (
-        <div
-          className="col"
-          style={{ gap: 10, flex: 1 }}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-        >
+        <div className="col" style={{ gap: 10, flex: 1 }}>
           {/* Compact week strip with dates, today marker, selected accent, and class count dots */}
           <div className="week-strip" role="tablist" aria-label={t('label_day_of_week')}>
             {weekDays.map((dayInfo) => {
@@ -273,9 +294,26 @@ export function ScheduleSection({
             })}
           </div>
 
-          <h2 className="section-heading" style={{ marginTop: 2 }}>
-            {t(DAY_FULL_KEYS[selectedDay] ?? 'day_full_mon')} ({selectedDayItems.length})
-          </h2>
+          <div
+            key={`day_pane_${selectedDay}`}
+            className={`col ${slideDir === 'left' ? 'day-slide-left' : slideDir === 'right' ? 'day-slide-right' : ''}`}
+            style={{
+              gap: 10,
+              flex: 1,
+              transform: swipeDragX ? `translateX(${swipeDragX}px)` : undefined,
+              transition: swipeDragX ? 'none' : 'transform 0.16s ease',
+            }}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={() => {
+              touchStartRef.current = null;
+              setSwipeDragX(0);
+            }}
+          >
+            <h2 className="section-heading text-muted" style={{ marginTop: 2, fontSize: 14, fontWeight: 500 }}>
+              {t(DAY_FULL_KEYS[selectedDay] ?? 'day_full_mon')} ({selectedDayItems.length})
+            </h2>
 
           {timelineEntries.length === 0 ? (
             <div className="empty-state" style={{ paddingBlock: 40 }}>
@@ -308,6 +346,7 @@ export function ScheduleSection({
               })}
             </div>
           )}
+          </div>
         </div>
       ) : (
         <WeekScheduleGrid
@@ -552,7 +591,7 @@ function WeekScheduleGrid({
 }) {
   const { t } = useI18n();
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const hasAutoScrolledRef = useRef(false);
+  const lastAutoScrollKeyRef = useRef<string>('');
   const [containerWidth, setContainerWidth] = useState<number>(0);
 
   const TIME_AXIS_WIDTH = 46;
@@ -580,18 +619,19 @@ function WeekScheduleGrid({
     return () => window.removeEventListener('resize', updateWidth);
   }, []);
 
-  // Auto-scroll to focus today (centered in 5-day mobile window) on open
+  // Auto-scroll to focus today (centered in 5-day mobile window) on open, day change, or width change
+  const autoScrollKey = `${weekDays.map((d) => `${d.dayOfMonth}:${d.isToday ? 1 : 0}`).join(',')}|${visibleDays}|${Math.round(dayColumnWidthPx)}`;
   useEffect(() => {
     const el = scrollContainerRef.current;
-    if (!el || containerWidth <= 0 || hasAutoScrolledRef.current) return;
+    if (!el || containerWidth <= 0 || lastAutoScrollKeyRef.current === autoScrollKey) return;
     const offset = computeWeekGridInitialScrollOffset({
       weekDays,
       visibleDays,
       dayColumnWidthPx,
     });
     el.scrollLeft = offset;
-    hasAutoScrolledRef.current = true;
-  }, [weekDays, visibleDays, dayColumnWidthPx, containerWidth]);
+    lastAutoScrollKeyRef.current = autoScrollKey;
+  }, [weekDays, visibleDays, dayColumnWidthPx, containerWidth, autoScrollKey]);
 
   const { startHour, endHour } = useMemo(
     () => computeWeekHourBounds(allScheduleItems),

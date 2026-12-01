@@ -14,21 +14,72 @@ export const ALL_PLAN_CATEGORIES: readonly PlanCategory[] = [
 
 export function normalizePlanCategory(raw: string | null | undefined): PlanCategory {
   const norm = (raw ?? '').trim().toUpperCase();
+  if (!norm) return 'OTHER';
   if (
     norm === 'SHOPPING' ||
-    norm === 'HOME' ||
-    norm === 'STUDY' ||
-    norm === 'PETS' ||
-    norm === 'OTHER'
+    norm === 'GROCERIES' ||
+    norm === 'BUY' ||
+    norm.includes('ПОКУП') ||
+    norm.includes('МАГАЗ') ||
+    norm.includes('ALIŞVER') ||
+    norm.includes('ALISVER') ||
+    norm.includes('MARKET')
   ) {
-    return norm;
+    return 'SHOPPING';
+  }
+  if (
+    norm === 'HOME' ||
+    norm === 'HOUSE' ||
+    norm === 'HOUSEHOLD' ||
+    norm === 'CHORES' ||
+    norm === 'ДОМ' ||
+    norm.includes('ДОМАШ') ||
+    norm === 'EV'
+  ) {
+    return 'HOME';
+  }
+  if (
+    norm === 'STUDY' ||
+    norm === 'ACADEMIC' ||
+    norm === 'UNIVERSITY' ||
+    norm === 'SCHOOL' ||
+    norm.includes('УЧЁБ') ||
+    norm.includes('УЧЕБ') ||
+    norm.includes('DERS') ||
+    norm.includes('OKUL')
+  ) {
+    return 'STUDY';
+  }
+  if (
+    norm === 'PETS' ||
+    norm === 'PET' ||
+    norm.includes('ПИТОМ') ||
+    norm.includes('ЖИВОТН') ||
+    norm.includes('EVCİL') ||
+    norm.includes('EVCIL')
+  ) {
+    return 'PETS';
+  }
+  if (norm === 'OTHER' || norm.includes('ДРУГ') || norm.includes('DİĞER') || norm.includes('DIGER')) {
+    return 'OTHER';
   }
   return 'OTHER';
 }
 
 export function normalizePlanUrgency(raw: string | null | undefined): PlanUrgency {
   const norm = (raw ?? '').trim().toUpperCase();
-  return norm === 'URGENT' ? 'URGENT' : 'NORMAL';
+  if (
+    norm === 'URGENT' ||
+    norm === 'HIGH' ||
+    norm === 'ASAP' ||
+    norm.includes('СРОЧН') ||
+    norm.includes('ВЫСОК') ||
+    norm.includes('ACİL') ||
+    norm.includes('ACIL')
+  ) {
+    return 'URGENT';
+  }
+  return 'NORMAL';
 }
 
 export interface Deadline {

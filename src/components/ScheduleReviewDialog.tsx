@@ -53,6 +53,8 @@ export function ScheduleReviewDialog({
     }
   };
 
+  const validCount = items.filter((i) => i.subject.trim().length > 0).length;
+
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={onDismiss}>
       <div
@@ -143,10 +145,10 @@ export function ScheduleReviewDialog({
           <button
             type="button"
             className="btn btn--primary"
-            disabled={items.length === 0 || saving}
+            disabled={validCount === 0 || saving}
             onClick={() => void handleSave()}
           >
-            {saving ? <span className="spinner" /> : t('btn_save_schedule_count', items.length)}
+            {saving ? <span className="spinner" /> : t('btn_save_schedule_count', validCount)}
           </button>
         </div>
       </div>

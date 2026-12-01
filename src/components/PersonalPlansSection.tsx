@@ -394,7 +394,6 @@ export function PersonalPlansSection({
 
       {categoryGroups.length === 0 ? (
         <div className="empty-state">
-          <Icon name="edit_note" size={44} style={{ color: 'var(--outline)' }} />
           <span>{t('personal_plans_empty')}</span>
         </div>
       ) : (
@@ -425,30 +424,32 @@ export function PersonalPlansSection({
                   </button>
                 </div>
 
-                {group.plans.map((plan) => {
-                  const cardKey = `plan_${plan.id}`;
-                  const sig = `${plan.title}|${plan.description}`;
-                  const isExpanded = expandedCards[cardKey] === sig;
-                  return (
-                    <PersonalPlanCard
-                      key={cardKey}
-                      plan={plan}
-                      catAccent={catStyle.accent}
-                      isExpanded={isExpanded}
-                      onToggleExpand={() =>
-                        setExpandedCards((prev) => {
-                          const next = { ...prev };
-                          if (next[cardKey] === sig) delete next[cardKey];
-                          else next[cardKey] = sig;
-                          return next;
-                        })
-                      }
-                      onToggleDone={(checked) => void handleToggleDoneWithUndo(plan, checked)}
-                      onEdit={() => onEditPlan(plan)}
-                      onDelete={() => onDeletePlan(plan)}
-                    />
-                  );
-                })}
+                <div className="cards-grid">
+                  {group.plans.map((plan) => {
+                    const cardKey = `plan_${plan.id}`;
+                    const sig = `${plan.title}|${plan.description}`;
+                    const isExpanded = expandedCards[cardKey] === sig;
+                    return (
+                      <PersonalPlanCard
+                        key={cardKey}
+                        plan={plan}
+                        catAccent={catStyle.accent}
+                        isExpanded={isExpanded}
+                        onToggleExpand={() =>
+                          setExpandedCards((prev) => {
+                            const next = { ...prev };
+                            if (next[cardKey] === sig) delete next[cardKey];
+                            else next[cardKey] = sig;
+                            return next;
+                          })
+                        }
+                        onToggleDone={(checked) => void handleToggleDoneWithUndo(plan, checked)}
+                        onEdit={() => onEditPlan(plan)}
+                        onDelete={() => onDeletePlan(plan)}
+                      />
+                    );
+                  })}
+                </div>
               </div>
             );
           })}

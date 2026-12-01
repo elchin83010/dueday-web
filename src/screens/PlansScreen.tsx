@@ -81,20 +81,20 @@ export function PlansScreen({
           type="button"
           role="tab"
           aria-selected={subTab === 'SCHEDULE'}
-          className={`sub-tab ${subTab === 'SCHEDULE' ? 'active' : ''}`}
+          className={`sub-tab sub-tab--stacked ${subTab === 'SCHEDULE' ? 'active' : ''}`}
           onClick={() => setSubTab('SCHEDULE')}
         >
-          <Icon name="calendar" size={18} />
+          <Icon name="calendar" size={20} />
           <span>{t('plans_tab_schedule')}</span>
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={subTab === 'PERSONAL'}
-          className={`sub-tab ${subTab === 'PERSONAL' ? 'active' : ''}`}
+          className={`sub-tab sub-tab--stacked ${subTab === 'PERSONAL' ? 'active' : ''}`}
           onClick={() => setSubTab('PERSONAL')}
         >
-          <Icon name="person" size={18} />
+          <Icon name="person" size={20} />
           <span>{t('plans_tab_personal')}</span>
         </button>
       </div>
@@ -158,10 +158,7 @@ export function PlansScreen({
           onRequestDelete={
             editingClass
               ? () => {
-                  const target = editingClass;
-                  setClassDialogOpen(false);
-                  setEditingClass(null);
-                  setClassToDelete(target);
+                  setClassToDelete(editingClass);
                 }
               : undefined
           }
@@ -176,6 +173,8 @@ export function PlansScreen({
           onConfirm={async () => {
             const target = classToDelete;
             setClassToDelete(null);
+            setClassDialogOpen(false);
+            setEditingClass(null);
             await onDeleteClass(target);
           }}
         />
