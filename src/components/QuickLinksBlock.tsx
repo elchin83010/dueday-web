@@ -93,7 +93,8 @@ export function QuickLinksBlock({
                           }
                         }}
                       >
-                        {displayTitle}
+                        <Icon name="link" size={14} style={{ color: 'var(--accent)' }} />
+                        <span>{displayTitle}</span>
                       </button>
                       <button
                         type="button"

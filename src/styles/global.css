@@ -953,10 +953,13 @@ a {
 }
 
 .quick-link-pill-label {
-  font-size: 12.5px;
-  font-weight: 550;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--on-secondary-container);
-  padding: 3px 2px;
+  padding: 5px 4px;
   white-space: nowrap;
 }
 
@@ -975,6 +978,27 @@ a {
 }
 
 /* Deadlines */
+.mail-status-card {
+  padding: 10px 12px;
+}
+
+.swipe-complete-wrap {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.swipe-complete-bg {
+  position: absolute;
+  inset: 0;
+  background: var(--accent-container);
+  color: var(--on-accent-container);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  border-radius: 16px;
+}
+
 .section-label {
   font-size: 13.5px;
   font-weight: 700;

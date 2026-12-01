@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import {
   buildCardContentSignature,
@@ -15,6 +15,7 @@ import {
   formatDeadlineDate,
   formatUtcDdMmYyyy,
   getDaysRemainingNumber,
+  getLocaleTag,
   isHighPriority,
   isValidHttpsUrl,
   openHttpsUrl,
@@ -23,10 +24,12 @@ import {
   sortActiveDeadlines,
   sortArchivedDeadlines,
 } from '../utils/dateAndPriority';
+import type { MailCheckStatusState } from '../utils/settingsStorage';
 
 interface DeadlinesScreenProps {
   deadlines: Deadline[];
   quickLinks: QuickLink[];
+  mailCheckStatus: MailCheckStatusState;
   onAddDeadline: (item: Omit<Deadline, 'id'>) => Promise<void>;
   onUpdateDeadline: (item: Deadline) => Promise<void>;
   onCompleteDeadline: (item: Deadline) => Promise<void>;
@@ -44,6 +47,7 @@ interface DeadlinesScreenProps {
 export function DeadlinesScreen({
   deadlines,
   quickLinks,
+  mailCheckStatus,
   onAddDeadline,
   onUpdateDeadline,
   onCompleteDeadline,
@@ -57,7 +61,7 @@ export function DeadlinesScreen({
   onUploadSyllabus,
   onShowMessage,
 }: DeadlinesScreenProps) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const [sortAscending, setSortAscending] = useState(true);
   const [showArchive, setShowArchive] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -95,8 +99,18 @@ export function DeadlinesScreen({
     }
   };
 
+  const formattedLastCheck = useMemo(() => {
+    if (!mailCheckStatus.lastSuccessAt) return '';
+    return new Intl.DateTimeFormat(getLocaleTag(language), {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(mailCheckStatus.lastSuccessAt));
+  }, [mailCheckStatus.lastSuccessAt, language]);
+
   return (
-    <div className="page-container" style={{ paddingBottom: showArchive ? 32 : 112 }}>
+    <div className="page-container" style={{ paddingBottom: showArchive ? 32 : 176 }}>
       <QuickLinksBlock
         links={quickLinks}
         onAdd={onAddQuickLink}
@@ -105,55 +119,50 @@ export function DeadlinesScreen({
         onInvalidUrl={() => onShowMessage(t('error_invalid_link'))}
       />
 
-      {/* Quick import actions: Check Gmail + From email + Upload syllabus */}
-      {(onCheckGmail || onImportFromEmail || onUploadSyllabus) && !showArchive && (
-        <div className="col" style={{ gap: 8 }}>
-          {onCheckGmail && (
-            <div className="col" style={{ gap: 4 }}>
-              <button
-                type="button"
-                className="btn btn--primary btn--full"
-                onClick={onCheckGmail}
-              >
-                <Icon name="mail" size={18} />
-                <span>{t('btn_check_gmail')}</span>
-              </button>
-              <span className="text-xs text-muted" style={{ paddingInline: 2 }}>
-                {t('gmail_test_access_hint')}
-              </span>
-            </div>
-          )}
-          {(onImportFromEmail || onUploadSyllabus) && (
-            <div className="row">
-              {onImportFromEmail && (
-                <button
-                  type="button"
-                  className="btn btn--tonal"
-                  style={{ flex: 1 }}
-                  onClick={onImportFromEmail}
-                >
-                  <Icon name="edit_note" size={18} />
-                  <span>{t('btn_from_email')}</span>
-                </button>
-              )}
-              {onUploadSyllabus && (
-                <button
-                  type="button"
-                  className="btn btn--outlined"
-                  style={{ flex: 1 }}
-                  onClick={onUploadSyllabus}
-                >
-                  <Icon name="upload_file" size={18} />
-                  <span>{t('btn_upload_syllabus')}</span>
-                </button>
-              )}
-            </div>
+      {/* MailCheckStatusCard (Android parity) + compact Web "From email" trigger */}
+      <section className="card mail-status-card col" style={{ gap: 8 }}>
+        <div className="row-between" style={{ gap: 8 }}>
+          <div className="row flex-1" style={{ gap: 6, minWidth: 0 }}>
+            <Icon name="schedule" size={16} style={{ color: 'var(--on-surface-variant)' }} />
+            <span className="text-xs text-muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {formattedLastCheck
+                ? t('mail_status_last_checked', formattedLastCheck)
+                : t('mail_status_never_checked')}
+            </span>
+          </div>
+          {onImportFromEmail && !showArchive && (
+            <button
+              type="button"
+              className="btn btn--tonal btn--sm"
+              onClick={onImportFromEmail}
+            >
+              <Icon name="edit_note" size={16} />
+              <span>{t('btn_from_email')}</span>
+            </button>
           )}
         </div>
-      )}
 
-      {/* Active / Archive & Sort chips */}
-      <div className="chip-scroll">
+        {mailCheckStatus.lastErrorMessage && (
+          <div className="status-banner status-banner--error row-between" style={{ gap: 8 }}>
+            <span className="flex-1" style={{ wordBreak: 'break-word' }}>
+              {mailCheckStatus.lastErrorMessage}
+            </span>
+            {onCheckGmail && (
+              <button
+                type="button"
+                className="btn btn--text btn--sm"
+                style={{ color: 'var(--on-error-container)', fontWeight: 700 }}
+                onClick={onCheckGmail}
+              >
+                {t('btn_retry')}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Active / Archive & Sort chips (wrapping FlowRow parity with Android) */}
+      <div className="chip-row">
         <button
           type="button"
           className={`chip ${!showArchive ? 'selected' : ''}`}
@@ -190,7 +199,7 @@ export function DeadlinesScreen({
             <span>{t('archive_empty')}</span>
           </div>
         ) : (
-          <div className="col" style={{ gap: 10 }}>
+          <div className="cards-grid">
             {archivedItems.map((item) => {
               const cardKey = `archive_${item.id}`;
               const sig = buildCardContentSignature(item.goal, item.whatToSubmit);
@@ -224,25 +233,27 @@ export function DeadlinesScreen({
               <div className="section-label section-label--danger">
                 {t('section_overdue', overdueItems.length)}
               </div>
-              {overdueItems.map((item) => {
-                const cardKey = `deadline_${item.id}`;
-                const sig = buildCardContentSignature(item.goal, item.whatToSubmit);
-                return (
-                  <ActiveDeadlineCard
-                    key={cardKey}
-                    item={item}
-                    isOverdue
-                    isExpanded={expandable.isExpanded(cardKey, sig)}
-                    onToggleExpand={() => expandable.toggle(cardKey, sig)}
-                    onEdit={() => {
-                      setEditingDeadline(item);
-                      setSheetOpen(true);
-                    }}
-                    onComplete={() => void onCompleteDeadline(item)}
-                    onOpenLink={handleOpenLink}
-                  />
-                );
-              })}
+              <div className="cards-grid">
+                {overdueItems.map((item) => {
+                  const cardKey = `deadline_${item.id}`;
+                  const sig = buildCardContentSignature(item.goal, item.whatToSubmit);
+                  return (
+                    <ActiveDeadlineCard
+                      key={cardKey}
+                      item={item}
+                      isOverdue
+                      isExpanded={expandable.isExpanded(cardKey, sig)}
+                      onToggleExpand={() => expandable.toggle(cardKey, sig)}
+                      onEdit={() => {
+                        setEditingDeadline(item);
+                        setSheetOpen(true);
+                      }}
+                      onComplete={() => void onCompleteDeadline(item)}
+                      onOpenLink={handleOpenLink}
+                    />
+                  );
+                })}
+              </div>
             </>
           )}
 
@@ -252,31 +263,44 @@ export function DeadlinesScreen({
             </div>
           )}
 
-          {upcomingItems.map((item) => {
-            const cardKey = `deadline_${item.id}`;
-            const sig = buildCardContentSignature(item.goal, item.whatToSubmit);
-            return (
-              <ActiveDeadlineCard
-                key={cardKey}
-                item={item}
-                isOverdue={false}
-                isExpanded={expandable.isExpanded(cardKey, sig)}
-                onToggleExpand={() => expandable.toggle(cardKey, sig)}
-                onEdit={() => {
-                  setEditingDeadline(item);
-                  setSheetOpen(true);
-                }}
-                onComplete={() => void onCompleteDeadline(item)}
-                onOpenLink={handleOpenLink}
-              />
-            );
-          })}
+          <div className="cards-grid">
+            {upcomingItems.map((item) => {
+              const cardKey = `deadline_${item.id}`;
+              const sig = buildCardContentSignature(item.goal, item.whatToSubmit);
+              return (
+                <ActiveDeadlineCard
+                  key={cardKey}
+                  item={item}
+                  isOverdue={false}
+                  isExpanded={expandable.isExpanded(cardKey, sig)}
+                  onToggleExpand={() => expandable.toggle(cardKey, sig)}
+                  onEdit={() => {
+                    setEditingDeadline(item);
+                    setSheetOpen(true);
+                  }}
+                  onComplete={() => void onCompleteDeadline(item)}
+                  onOpenLink={handleOpenLink}
+                />
+              );
+            })}
+          </div>
         </div>
       )}
 
-      {/* Single floating action button (upload syllabus is already inline at top so FAB never covers cards) */}
+      {/* Android dual FAB stack: Small Upload Syllabus + Primary Add Deadline */}
       {!showArchive && (
         <div className="fab-stack">
+          {onUploadSyllabus && (
+            <button
+              type="button"
+              className="fab fab--small"
+              aria-label={t('btn_upload_syllabus')}
+              title={t('btn_upload_syllabus')}
+              onClick={onUploadSyllabus}
+            >
+              <Icon name="upload_file" size={20} />
+            </button>
+          )}
           <button
             type="button"
             className="fab fab--primary"
@@ -367,13 +391,73 @@ function ActiveDeadlineCard({
     isExpanded
   );
 
+  // Touch swipe-to-complete (parity with Android SwipeToDismissBox)
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [swipeOffset, setSwipeOffset] = useState(0);
+  const [isSwiping, setIsSwiping] = useState(false);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    swipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+    setIsSwiping(false);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const start = swipeStartRef.current;
+    const touch = e.touches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (!isSwiping && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      setIsSwiping(true);
+    }
+    if (isSwiping || (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4)) {
+      const clamped = Math.max(-110, Math.min(110, dx));
+      setSwipeOffset(clamped);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    const shouldComplete = Math.abs(swipeOffset) >= 72;
+    swipeStartRef.current = null;
+    setIsSwiping(false);
+    setSwipeOffset(0);
+    if (shouldComplete) {
+      onComplete();
+    }
+  };
+
   return (
-    <article
-      ref={containerRef}
-      className={`card card--interactive deadline-card ${isUrgent ? 'card--urgent' : ''}`}
-      style={{ '--stripe-color': stripeColor } as React.CSSProperties}
-      onClick={onEdit}
-    >
+    <div className="swipe-complete-wrap">
+      {Math.abs(swipeOffset) > 8 && (
+        <div
+          className="swipe-complete-bg"
+          style={{
+            justifyContent: swipeOffset > 0 ? 'flex-start' : 'flex-end',
+          }}
+        >
+          <Icon name="check" size={22} />
+        </div>
+      )}
+      <article
+        ref={containerRef}
+        className={`card card--interactive deadline-card ${isUrgent ? 'card--urgent' : ''}`}
+        style={
+          {
+            '--stripe-color': stripeColor,
+            transform: swipeOffset ? `translateX(${swipeOffset}px)` : undefined,
+            transition: isSwiping ? 'none' : 'transform 0.18s ease',
+          } as React.CSSProperties
+        }
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
+        onClick={() => {
+          if (Math.abs(swipeOffset) < 6) onEdit();
+        }}
+      >
       <div className="row-between" style={{ alignItems: 'flex-start' }}>
         <div className="deadline-badges">
           <span
@@ -457,7 +541,8 @@ function ActiveDeadlineCard({
           )}
         </div>
       )}
-    </article>
+      </article>
+    </div>
   );
 }
 
@@ -694,13 +779,18 @@ function AddEditDeadlineModal({
 
           <label className="field">
             <span className="field-label">{t('label_what_to_submit_required')}</span>
-            <input
-              type="text"
-              className="input"
-              value={whatToSubmit}
-              onChange={(e) => setWhatToSubmit(e.target.value)}
-              placeholder={t('placeholder_what_to_submit')}
-            />
+            <div className="input-with-icon">
+              <span className="input-with-icon__icon">
+                <Icon name="edit_note" size={18} />
+              </span>
+              <input
+                type="text"
+                className="input"
+                value={whatToSubmit}
+                onChange={(e) => setWhatToSubmit(e.target.value)}
+                placeholder={t('placeholder_what_to_submit')}
+              />
+            </div>
           </label>
 
           <div className="row" style={{ alignItems: 'flex-start' }}>
@@ -739,13 +829,18 @@ function AddEditDeadlineModal({
 
           <label className="field">
             <span className="field-label">{t('label_assignment_link_optional')}</span>
-            <input
-              type="url"
-              className={`input ${!isLinkValid ? 'error' : ''}`}
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-              placeholder={t('placeholder_link')}
-            />
+            <div className="input-with-icon">
+              <span className="input-with-icon__icon">
+                <Icon name="link" size={18} />
+              </span>
+              <input
+                type="url"
+                className={`input ${!isLinkValid ? 'error' : ''}`}
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                placeholder={t('placeholder_link')}
+              />
+            </div>
             {!isLinkValid && <span className="field-error">{t('error_https_only')}</span>}
           </label>
 

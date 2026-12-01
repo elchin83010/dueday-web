@@ -1,5 +1,9 @@
-import { useState } from 'react';
-import { ExpandCollapseButton, useCardOverflow } from '../components/ExpandableText';
+import {
+  buildCardContentSignature,
+  ExpandCollapseButton,
+  useCardOverflow,
+  useExpandableCardRegistry,
+} from '../components/ExpandableText';
 import { Icon } from '../components/Icons';
 import { useI18n } from '../i18n/I18nContext';
 import type { StudySubject, StudySubjectWithComponents } from '../types/models';
@@ -7,6 +11,7 @@ import { calculateAttendance, formatCleanNumber } from '../utils/studyCalculatio
 
 interface AttendanceTabProps {
   subjects: StudySubjectWithComponents[];
+  expandable?: ReturnType<typeof useExpandableCardRegistry>;
   onAddSubject: () => void;
   onEditSubject: (subject: StudySubject) => void;
   onDeleteSubject: (subject: StudySubject) => void;
@@ -16,6 +21,7 @@ interface AttendanceTabProps {
 
 export function AttendanceTab({
   subjects,
+  expandable: externalExpandable,
   onAddSubject,
   onEditSubject,
   onDeleteSubject,
@@ -23,7 +29,8 @@ export function AttendanceTab({
   onUploadSyllabus,
 }: AttendanceTabProps) {
   const { t } = useI18n();
-  const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
+  const localExpandable = useExpandableCardRegistry();
+  const expandable = externalExpandable ?? localExpandable;
 
   return (
     <div className="page-container">
@@ -31,7 +38,7 @@ export function AttendanceTab({
         <button
           type="button"
           className="btn btn--primary"
-          style={{ flex: 1 }}
+          style={{ flex: 1, minHeight: 44 }}
           onClick={onAddSubject}
         >
           <Icon name="add_task" size={18} />
@@ -41,7 +48,7 @@ export function AttendanceTab({
           <button
             type="button"
             className="btn btn--tonal"
-            style={{ flex: 1.35 }}
+            style={{ flex: 1.35, minHeight: 44 }}
             onClick={onUploadSyllabus}
           >
             <Icon name="upload_file" size={18} />
@@ -52,21 +59,19 @@ export function AttendanceTab({
 
       {subjects.length === 0 ? (
         <div className="empty-state">
-          <Icon name="book_ribbon" size={44} style={{ color: 'var(--outline)' }} />
           <span>{t('attendance_empty')}</span>
         </div>
       ) : (
-        <div className="col" style={{ gap: 10 }}>
+        <div className="cards-grid">
           {subjects.map(({ subject }) => {
             const cardKey = `att_${subject.id}`;
+            const sig = buildCardContentSignature(subject.name, subject.attendanceRuleNote);
             return (
               <AttendanceSubjectCard
                 key={cardKey}
                 subject={subject}
-                isExpanded={Boolean(expandedCards[cardKey])}
-                onToggleExpand={() =>
-                  setExpandedCards((prev) => ({ ...prev, [cardKey]: !prev[cardKey] }))
-                }
+                isExpanded={expandable.isExpanded(cardKey, sig)}
+                onToggleExpand={() => expandable.toggle(cardKey, sig)}
                 onEdit={() => onEditSubject(subject)}
                 onDelete={() => onDeleteSubject(subject)}
                 onChangeMissed={(delta) => void onChangeMissedHours(subject, delta)}

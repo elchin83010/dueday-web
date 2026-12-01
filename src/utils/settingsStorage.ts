@@ -7,6 +7,13 @@ const KEY_GEMINI_API_KEYS = 'dueday_gemini_api_keys';
 const KEY_IOS_HINT_DISMISSED = 'dueday_ios_hint_dismissed';
 const KEY_GEMINI_WARNING_SEEN = 'dueday_gemini_warning_seen';
 const KEY_ONBOARDING_COMPLETED = 'dueday_onboarding_completed';
+const KEY_MAIL_CHECK_STATUS = 'dueday_mail_check_status';
+
+export interface MailCheckStatusState {
+  lastSuccessAt: number;
+  lastErrorMessage: string;
+  lastErrorAt: number;
+}
 
 const SUPPORTED_LANGUAGES: AppLanguage[] = ['en', 'ru', 'tr'];
 const SUPPORTED_THEMES: ThemeMode[] = ['system', 'light', 'dark'];
@@ -152,4 +159,48 @@ export function shouldShowOnboardingOnLaunch(): boolean {
   if (isOnboardingCompleted()) return false;
   if (getGeminiApiKeys().trim().length > 0) return false;
   return true;
+}
+
+export function getMailCheckStatus(): MailCheckStatusState {
+  try {
+    const raw = localStorage.getItem(KEY_MAIL_CHECK_STATUS);
+    if (!raw) return { lastSuccessAt: 0, lastErrorMessage: '', lastErrorAt: 0 };
+    const parsed = JSON.parse(raw) as Partial<MailCheckStatusState>;
+    return {
+      lastSuccessAt: typeof parsed.lastSuccessAt === 'number' ? parsed.lastSuccessAt : 0,
+      lastErrorMessage: typeof parsed.lastErrorMessage === 'string' ? parsed.lastErrorMessage : '',
+      lastErrorAt: typeof parsed.lastErrorAt === 'number' ? parsed.lastErrorAt : 0,
+    };
+  } catch {
+    return { lastSuccessAt: 0, lastErrorMessage: '', lastErrorAt: 0 };
+  }
+}
+
+export function recordMailCheckSuccess(now = Date.now()): MailCheckStatusState {
+  const next: MailCheckStatusState = {
+    lastSuccessAt: now,
+    lastErrorMessage: '',
+    lastErrorAt: 0,
+  };
+  try {
+    localStorage.setItem(KEY_MAIL_CHECK_STATUS, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+  return next;
+}
+
+export function recordMailCheckError(message: string, now = Date.now()): MailCheckStatusState {
+  const prev = getMailCheckStatus();
+  const next: MailCheckStatusState = {
+    lastSuccessAt: prev.lastSuccessAt,
+    lastErrorMessage: message.trim().slice(0, 220),
+    lastErrorAt: now,
+  };
+  try {
+    localStorage.setItem(KEY_MAIL_CHECK_STATUS, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+  return next;
 }

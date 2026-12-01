@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { ExpandCollapseButton, useCardOverflow } from '../components/ExpandableText';
+import {
+  buildCardContentSignature,
+  ExpandCollapseButton,
+  useCardOverflow,
+  useExpandableCardRegistry,
+} from '../components/ExpandableText';
 import { Icon } from '../components/Icons';
 import { useI18n } from '../i18n/I18nContext';
 import type {
@@ -12,6 +17,7 @@ import { calculateGrades, formatCleanNumber } from '../utils/studyCalculations';
 
 interface GradesTabProps {
   subjects: StudySubjectWithComponents[];
+  expandable?: ReturnType<typeof useExpandableCardRegistry>;
   onAddSubject: () => void;
   onEditSubject: (subject: StudySubject) => void;
   onDeleteSubject: (subject: StudySubject) => void;
@@ -31,6 +37,7 @@ function parseDecimal(raw: string): number | null {
 
 export function GradesTab({
   subjects,
+  expandable: externalExpandable,
   onAddSubject,
   onEditSubject,
   onDeleteSubject,
@@ -41,7 +48,8 @@ export function GradesTab({
   onUploadSyllabus,
 }: GradesTabProps) {
   const { t } = useI18n();
-  const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
+  const localExpandable = useExpandableCardRegistry();
+  const expandable = externalExpandable ?? localExpandable;
   const [componentDialogSubject, setComponentDialogSubject] = useState<StudySubject | null>(null);
   const [editingComponent, setEditingComponent] = useState<GradeComponent | null>(null);
   const [componentToDelete, setComponentToDelete] = useState<GradeComponent | null>(null);
@@ -53,7 +61,7 @@ export function GradesTab({
         <button
           type="button"
           className="btn btn--primary"
-          style={{ flex: 1 }}
+          style={{ flex: 1, minHeight: 44 }}
           onClick={onAddSubject}
         >
           <Icon name="add_task" size={18} />
@@ -63,7 +71,7 @@ export function GradesTab({
           <button
             type="button"
             className="btn btn--tonal"
-            style={{ flex: 1.35 }}
+            style={{ flex: 1.35, minHeight: 44 }}
             onClick={onUploadSyllabus}
           >
             <Icon name="upload_file" size={18} />
@@ -74,21 +82,22 @@ export function GradesTab({
 
       {subjects.length === 0 ? (
         <div className="empty-state">
-          <Icon name="book_ribbon" size={44} style={{ color: 'var(--outline)' }} />
           <span>{t('grades_empty')}</span>
         </div>
       ) : (
-        <div className="col" style={{ gap: 12 }}>
+        <div className="cards-grid">
           {subjects.map((entry) => {
             const cardKey = `grd_${entry.subject.id}`;
+            const sig = buildCardContentSignature(
+              entry.subject.name,
+              ...entry.components.map((c) => c.name)
+            );
             return (
               <GradesSubjectCard
                 key={cardKey}
                 entry={entry}
-                isExpanded={Boolean(expandedCards[cardKey])}
-                onToggleExpand={() =>
-                  setExpandedCards((prev) => ({ ...prev, [cardKey]: !prev[cardKey] }))
-                }
+                isExpanded={expandable.isExpanded(cardKey, sig)}
+                onToggleExpand={() => expandable.toggle(cardKey, sig)}
                 onEditSubject={() => onEditSubject(entry.subject)}
                 onDeleteSubject={() => onDeleteSubject(entry.subject)}
                 onOpenTarget={() => setTargetDialogSubject(entry.subject)}

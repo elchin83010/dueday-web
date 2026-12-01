@@ -125,6 +125,8 @@ const EN = {
   // Check Gmail (GIS + Gmail API readonly)
   btn_check: 'Check',
   btn_check_gmail: 'Check Gmail',
+  mail_status_last_checked: 'Last checked: {0}',
+  mail_status_never_checked: 'Mail not checked yet',
   gmail_check_title: 'Check Gmail (last 14 days)',
   gmail_privacy_warning_body:
     'DueDay will request read-only Gmail access (gmail.readonly) via Google Identity Services.\n\n• Your OAuth token is kept in browser memory only (never saved to storage or backups).\n• Both read and unread emails from the last 14 days (up to 40) are checked; emails in Gmail are NEVER modified or marked as read.\n• Already processed email IDs are skipped locally. If AI analysis fails, those emails are NOT marked processed and will be retried next time.\n• Filtered deadline-related emails are sent in batches (up to 10) directly to Google Gemini API (gemini-3.5-flash-lite). On a free API key, Google may use submitted content to improve its services.\n• Results are shown for review before saving. Your Debts section is never sent.',
@@ -712,6 +714,8 @@ const RU: Record<TranslationKey, string> = {
 
   btn_check: 'Проверить',
   btn_check_gmail: 'Проверить Gmail',
+  mail_status_last_checked: 'Последняя проверка: {0}',
+  mail_status_never_checked: 'Почта ещё не проверялась',
   gmail_check_title: 'Проверить Gmail (за 14 дней)',
   gmail_privacy_warning_body:
     'DueDay запросит доступ к Gmail только на чтение (gmail.readonly) через Google Identity Services.\n\n• Токен доступа хранится только в оперативной памяти вкладки (никогда не сохраняется в хранилище и бэкапах).\n• Проверяются прочитанные и непрочитанные письма за последние 14 дней (до 40 шт.); письма в Gmail НЕ изменяются и не помечаются прочитанными.\n• Уже обработанные письма пропускаются по ID. При ошибке ИИ письма НЕ помечаются обработанными и проверятся снова в следующий раз.\n• Отфильтрованные кандидаты отправляются пакетами (до 10) напрямую в Google Gemini API (gemini-3.5-flash-lite). На бесплатном ключе Google может использовать отправленные данные для улучшения сервисов.\n• Результаты показываются для проверки перед сохранением. Раздел «Долги» никогда не отправляется.',
@@ -1282,6 +1286,8 @@ const TR: Record<TranslationKey, string> = {
 
   btn_check: 'Kontrol et',
   btn_check_gmail: "Gmail'i kontrol et",
+  mail_status_last_checked: 'Son kontrol: {0}',
+  mail_status_never_checked: 'Posta henüz kontrol edilmedi',
   gmail_check_title: "Gmail'i kontrol et (son 14 gün)",
   gmail_privacy_warning_body:
     "DueDay, Google Identity Services aracılığıyla yalnızca okuma izniyle (gmail.readonly) Gmail erişimi isteyecektir.\n\n• OAuth erişim belirteci yalnızca tarayıcı belleğinde (RAM) tutulur; depolamaya veya yedeklere kaydedilmez.\n• Son 14 gündeki okunmuş ve okunmamış e-postalar (en fazla 40) taranır; Gmail mesajları ASLA değiştirilmez veya okundu olarak işaretlenmez.\n• Daha önce işlenen e-posta kimlikleri yerel olarak atlanır. Yapay zeka hatası olursa e-postalar işlenmiş sayılmaz ve sonraki kontrolde yeniden denenir.\n• Filtrelenen adaylar gruplar halinde (en fazla 10) doğrudan Google Gemini API'ye (gemini-3.5-flash-lite) gönderilir. Ücretsiz anahtarda Google gönderilen içeriği hizmetlerini geliştirmek için kullanabilir.\n• Sonuçlar kaydetmeden önce incelemeniz için gösterilir. Borçlar bölümü asla gönderilmez.",

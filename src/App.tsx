@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddEditStudySubjectDialog } from './components/AddEditStudySubjectDialog';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { EmailImportDialog } from './components/EmailImportDialog';
+import { useExpandableCardRegistry } from './components/ExpandableText';
 import { GmailCheckDialog } from './components/GmailCheckDialog';
 import { Icon } from './components/Icons';
 import { IosInstallBanner } from './components/IosInstallBanner';
@@ -48,6 +49,7 @@ import {
 } from './utils/geminiClient';
 import {
   getGeminiApiKeys,
+  getMailCheckStatus,
   markFirstGeminiWarningSeen,
   shouldShowOnboardingOnLaunch,
 } from './utils/settingsStorage';
@@ -76,6 +78,8 @@ function DueDayApp() {
   const [privacyReturnScreen, setPrivacyReturnScreen] = useState<'SETTINGS' | 'ABOUT'>('SETTINGS');
   const [selectedTab, setSelectedTab] = useState<MainTab>('STUDY');
   const [studySubTab, setStudySubTab] = useState<StudySubTab>('DEADLINES');
+  const [mailCheckStatus, setMailCheckStatus] = useState(() => getMailCheckStatus());
+  const studyExpandable = useExpandableCardRegistry();
 
   useEffect(() => {
     const tokens = getThemeTokens(appTheme, resolvedTheme === 'dark');
@@ -756,6 +760,7 @@ function DueDayApp() {
               <DeadlinesScreen
                 deadlines={deadlines}
                 quickLinks={quickLinks}
+                mailCheckStatus={mailCheckStatus}
                 onAddDeadline={handleAddDeadline}
                 onUpdateDeadline={handleUpdateDeadline}
                 onCompleteDeadline={handleCompleteDeadline}
@@ -764,10 +769,7 @@ function DueDayApp() {
                 onAddQuickLink={handleAddQuickLink}
                 onUpdateQuickLink={handleUpdateQuickLink}
                 onDeleteQuickLink={handleDeleteQuickLink}
-                onCheckGmail={() => {
-                  if (!ensureGeminiKeysOrWarn()) return;
-                  setShowGmailCheckDialog(true);
-                }}
+                onCheckGmail={handleOpenGmailCheck}
                 onImportFromEmail={() => setShowEmailImportDialog(true)}
                 onUploadSyllabus={handleTriggerSyllabusPicker}
                 onShowMessage={(msg) => showSnackbar(msg)}
@@ -777,6 +779,7 @@ function DueDayApp() {
             {studySubTab === 'ATTENDANCE' && (
               <AttendanceTab
                 subjects={subjectsWithComponents}
+                expandable={studyExpandable}
                 onAddSubject={() => {
                   setEditingSubject(null);
                   setSubjectDialogOpen(true);
@@ -794,6 +797,7 @@ function DueDayApp() {
             {studySubTab === 'GRADES' && (
               <GradesTab
                 subjects={subjectsWithComponents}
+                expandable={studyExpandable}
                 onAddSubject={() => {
                   setEditingSubject(null);
                   setSubjectDialogOpen(true);
@@ -1009,6 +1013,7 @@ function DueDayApp() {
           existingDeadlines={deadlines}
           formatGeminiError={(err) => formatGeminiError(err, 'email')}
           onSaveDeadlines={handleSaveEmailDeadlines}
+          onStatusChanged={() => setMailCheckStatus(getMailCheckStatus())}
           onDismiss={() => setShowGmailCheckDialog(false)}
           onShowMessage={(msg) => showSnackbar(msg)}
         />

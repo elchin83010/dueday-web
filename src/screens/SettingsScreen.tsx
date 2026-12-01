@@ -12,7 +12,7 @@ import {
   parseAndValidateBackup,
   triggerJsonDownload,
 } from '../utils/backupManager';
-import { formatDeadlineDate } from '../utils/dateAndPriority';
+import { canonicalTaskKey, formatDeadlineDate } from '../utils/dateAndPriority';
 import { getGeminiApiKeys, saveGeminiApiKeys } from '../utils/settingsStorage';
 
 interface SettingsScreenProps {
@@ -156,6 +156,15 @@ export function SettingsScreen({
     setCleanupConfirmOpen(false);
     setCleanupDialogOpen(false);
     if (ids.length === 0) return;
+    const selectedSet = new Set(ids);
+    for (const candidate of cleanupCandidates) {
+      if (selectedSet.has(candidate.id)) {
+        const key = canonicalTaskKey(candidate.goal);
+        if (key) {
+          await dbApi.markDeletedDeadlineKey(key);
+        }
+      }
+    }
     await dbApi.deleteDeadlinesByIds(ids);
     await onDataChanged();
     onShowMessage(t('snackbar_syllabus_cleanup_deleted', ids.length));
@@ -429,19 +438,15 @@ export function SettingsScreen({
                       t('date_unannounced')
                     );
                     return (
-                      <label
-                        key={item.id}
-                        className="cleanup-row"
-                        onClick={() => toggleCleanupId(item.id)}
-                      >
+                      <label key={item.id} className="cleanup-row">
                         <input
                           type="checkbox"
                           className="checkbox"
                           checked={checked}
-                          onChange={() => {}}
+                          onChange={() => toggleCleanupId(item.id)}
                         />
                         <div className="flex-1 col" style={{ gap: 4 }}>
-                          <span className="text-sm" style={{ fontWeight: 550 }}>
+                          <span className="text-sm line-clamp-2" style={{ fontWeight: 550 }}>
                             {item.goal}
                           </span>
                           <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
@@ -452,7 +457,7 @@ export function SettingsScreen({
                               {t(isSyllabus ? 'source_badge_syllabus' : 'source_badge_unknown')}
                             </span>
                             {item.isCompleted && (
-                              <span className="badge badge--secondary">
+                              <span className="badge badge--tertiary">
                                 {t('deadline_completed_badge')}
                               </span>
                             )}

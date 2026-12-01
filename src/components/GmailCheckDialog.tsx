@@ -22,7 +22,12 @@ import {
   requestGmailAccessToken,
   runBatchedGeminiEmailAnalysis,
 } from '../utils/gmailClient';
-import { getGeminiApiKeys, markFirstGeminiWarningSeen } from '../utils/settingsStorage';
+import {
+  getGeminiApiKeys,
+  markFirstGeminiWarningSeen,
+  recordMailCheckError,
+  recordMailCheckSuccess,
+} from '../utils/settingsStorage';
 import { Icon } from './Icons';
 
 interface EditableGmailDeadline {
@@ -47,6 +52,7 @@ interface GmailCheckDialogProps {
     updated: number;
     skippedDuplicates: number;
   }>;
+  onStatusChanged?: () => void;
   onDismiss: () => void;
   onShowMessage: (text: string) => void;
 }
@@ -55,6 +61,7 @@ export function GmailCheckDialog({
   existingDeadlines,
   formatGeminiError,
   onSaveDeadlines,
+  onStatusChanged,
   onDismiss,
   onShowMessage,
 }: GmailCheckDialogProps) {
@@ -158,6 +165,8 @@ export function GmailCheckDialog({
       });
 
       if (fetched.candidates.length === 0) {
+        recordMailCheckSuccess();
+        onStatusChanged?.();
         setReviewItems([]);
         setPhase('REVIEW');
         return;
@@ -172,14 +181,18 @@ export function GmailCheckDialog({
       });
 
       if (analysis.failedError) {
-        setPartialErrorText(
-          t(
-            'gmail_partial_batch_error',
-            analysis.processedBatches,
-            analysis.totalBatches,
-            formatGmailError(analysis.failedError)
-          )
+        const partialMsg = t(
+          'gmail_partial_batch_error',
+          analysis.processedBatches,
+          analysis.totalBatches,
+          formatGmailError(analysis.failedError)
         );
+        setPartialErrorText(partialMsg);
+        recordMailCheckError(formatGmailError(analysis.failedError));
+        onStatusChanged?.();
+      } else {
+        recordMailCheckSuccess();
+        onStatusChanged?.();
       }
 
       const seenInBatchCanonical = new Set<string>();
@@ -227,7 +240,12 @@ export function GmailCheckDialog({
       setReviewItems(mapped);
       setPhase('REVIEW');
     } catch (err) {
-      setErrorText(formatGmailError(err));
+      const formatted = formatGmailError(err);
+      if (!(err instanceof GmailError && err.code === 'AUTH_CANCELLED')) {
+        recordMailCheckError(formatted);
+        onStatusChanged?.();
+      }
+      setErrorText(formatted);
       setPhase('ERROR');
     }
   };
