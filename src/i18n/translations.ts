@@ -123,6 +123,7 @@ const EN = {
   snackbar_email_file_unsupported: 'Unsupported file type. Choose an image screenshot or .eml file.',
 
   // Check Gmail (GIS + Gmail API readonly)
+  btn_check: 'Check',
   btn_check_gmail: 'Check Gmail',
   gmail_check_title: 'Check Gmail (last 14 days)',
   gmail_privacy_warning_body:
@@ -709,6 +710,7 @@ const RU: Record<TranslationKey, string> = {
   snackbar_email_empty_input: 'Сначала вставьте текст письма или выберите скриншот / файл .eml.',
   snackbar_email_file_unsupported: 'Неподдерживаемый файл. Выберите скриншот (изображение) или .eml.',
 
+  btn_check: 'Проверить',
   btn_check_gmail: 'Проверить Gmail',
   gmail_check_title: 'Проверить Gmail (за 14 дней)',
   gmail_privacy_warning_body:
@@ -1278,6 +1280,7 @@ const TR: Record<TranslationKey, string> = {
   snackbar_email_empty_input: 'Önce e-posta metni yapıştırın veya ekran görüntüsü / .eml seçin.',
   snackbar_email_file_unsupported: 'Desteklenmeyen dosya türü. Bir görüntü veya .eml dosyası seçin.',
 
+  btn_check: 'Kontrol et',
   btn_check_gmail: "Gmail'i kontrol et",
   gmail_check_title: "Gmail'i kontrol et (son 14 gün)",
   gmail_privacy_warning_body:

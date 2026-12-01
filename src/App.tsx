@@ -20,6 +20,7 @@ import { PlansScreen } from './screens/PlansScreen';
 import { PrivacyScreen } from './screens/PrivacyScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { ThemeProvider, useTheme } from './theme/ThemeContext';
+import { getThemeTokens, updateThemeColorMeta } from './theme/themeSpecs';
 import type {
   AppScreen,
   Deadline,
@@ -66,14 +67,20 @@ type PendingGeminiTransfer =
 
 function DueDayApp() {
   const { language, t } = useI18n();
-  const { resolvedTheme, toggleQuickTheme } = useTheme();
+  const { appTheme, resolvedTheme } = useTheme();
 
   const [currentScreen, setCurrentScreen] = useState<AppScreen>(() =>
     shouldShowOnboardingOnLaunch() ? 'ONBOARDING' : 'MAIN'
   );
   const [onboardingReturnScreen, setOnboardingReturnScreen] = useState<AppScreen>('MAIN');
+  const [privacyReturnScreen, setPrivacyReturnScreen] = useState<'SETTINGS' | 'ABOUT'>('SETTINGS');
   const [selectedTab, setSelectedTab] = useState<MainTab>('STUDY');
   const [studySubTab, setStudySubTab] = useState<StudySubTab>('DEADLINES');
+
+  useEffect(() => {
+    const tokens = getThemeTokens(appTheme, resolvedTheme === 'dark');
+    updateThemeColorMeta(currentScreen === 'MAIN' ? tokens.surfaceContainer : tokens.background);
+  }, [appTheme, resolvedTheme, currentScreen]);
 
   const [deadlines, setDeadlines] = useState<Deadline[]>([]);
   const [quickLinks, setQuickLinks] = useState<QuickLink[]>([]);
@@ -627,8 +634,17 @@ function DueDayApp() {
       : `• ${pendingTransfer.file.name}`
     : '';
 
+  const handleOpenGmailCheck = () => {
+    if (!ensureGeminiKeysOrWarn()) return;
+    setShowGmailCheckDialog(true);
+  };
+
   return (
-    <div className={`app-shell ${isWideLayout && currentScreen === 'MAIN' && selectedTab === 'PLANS' ? 'app-shell--wide' : ''}`}>
+    <div
+      className={`app-shell ${currentScreen === 'MAIN' ? 'app-shell--has-nav' : ''} ${
+        isWideLayout && currentScreen === 'MAIN' && selectedTab === 'PLANS' ? 'app-shell--wide' : ''
+      }`}
+    >
       <input
         ref={syllabusInputRef}
         type="file"
@@ -653,11 +669,15 @@ function DueDayApp() {
                 type="button"
                 className="icon-btn"
                 aria-label={t('cd_back')}
-                onClick={() =>
-                  setCurrentScreen(
-                    currentScreen === 'ABOUT' || currentScreen === 'PRIVACY' ? 'SETTINGS' : 'MAIN'
-                  )
-                }
+                onClick={() => {
+                  if (currentScreen === 'PRIVACY') {
+                    setCurrentScreen(privacyReturnScreen);
+                  } else if (currentScreen === 'ABOUT') {
+                    setCurrentScreen('SETTINGS');
+                  } else {
+                    setCurrentScreen('MAIN');
+                  }
+                }}
               >
                 <Icon name="back" size={22} />
               </button>
@@ -667,14 +687,16 @@ function DueDayApp() {
 
           {currentScreen === 'MAIN' && (
             <div className="top-bar-actions">
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={t('cd_theme')}
-                onClick={toggleQuickTheme}
-              >
-                <Icon name={resolvedTheme === 'dark' ? 'sun' : 'moon'} size={20} />
-              </button>
+              {selectedTab === 'STUDY' && (
+                <button
+                  type="button"
+                  className="btn btn--tonal top-bar-check-btn"
+                  onClick={handleOpenGmailCheck}
+                >
+                  <Icon name="refresh" size={18} />
+                  <span>{t('btn_check')}</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="icon-btn"
@@ -825,7 +847,10 @@ function DueDayApp() {
             onDataChanged={reloadData}
             onSaved={() => setCurrentScreen('MAIN')}
             onOpenAbout={() => setCurrentScreen('ABOUT')}
-            onOpenPrivacy={() => setCurrentScreen('PRIVACY')}
+            onOpenPrivacy={() => {
+              setPrivacyReturnScreen('SETTINGS');
+              setCurrentScreen('PRIVACY');
+            }}
             onOpenSetupGuide={() => {
               setOnboardingReturnScreen('SETTINGS');
               setCurrentScreen('ONBOARDING');
@@ -837,7 +862,10 @@ function DueDayApp() {
         {currentScreen === 'ABOUT' && (
           <AboutScreen
             onShowMessage={(msg) => showSnackbar(msg)}
-            onOpenPrivacy={() => setCurrentScreen('PRIVACY')}
+            onOpenPrivacy={() => {
+              setPrivacyReturnScreen('ABOUT');
+              setCurrentScreen('PRIVACY');
+            }}
           />
         )}
 
@@ -874,7 +902,7 @@ function DueDayApp() {
               onClick={() => setSelectedTab(tab.id)}
             >
               <span className="bottom-nav-pill">
-                <Icon name={tab.icon} size={22} />
+                <Icon name={tab.icon} size={24} />
               </span>
               <span>{tab.label}</span>
             </button>
