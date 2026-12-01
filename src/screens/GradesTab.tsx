@@ -304,7 +304,7 @@ function GradesSubjectCard({
               onDeleteSubject();
             }}
           >
-            <Icon name="block" size={16} />
+            <Icon name="delete" size={18} />
           </button>
         </div>
       </div>
@@ -371,7 +371,7 @@ function GradesSubjectCard({
                     onDeleteComponent(comp);
                   }}
                 >
-                  <Icon name="block" size={16} />
+                  <Icon name="delete" size={18} />
                 </button>
               </div>
             </div>

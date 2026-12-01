@@ -32,7 +32,7 @@ export function ThemePicker() {
   ];
 
   return (
-    <section className="card col" style={{ gap: 10 }}>
+    <section className="card col" style={{ gap: 12, padding: 16 }}>
       <div className="col" style={{ gap: 4 }}>
         <h2 className="settings-card-title">{t('settings_theme_title')}</h2>
         <p className="text-xs text-muted" style={{ margin: 0 }}>
@@ -42,21 +42,25 @@ export function ThemePicker() {
 
       <div className="col" style={{ gap: 6 }}>
         <span className="field-label">{t('settings_theme_mode_label')}</span>
-        <div className="chip-row">
-          {modeOptions.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              className={`chip ${mode === opt.value ? 'selected' : ''}`}
-              onClick={() => setMode(opt.value)}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div className="chip-scroll">
+          {modeOptions.map((opt) => {
+            const selected = mode === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                className={`chip chip--m3 ${selected ? 'selected' : ''}`}
+                onClick={() => setMode(opt.value)}
+              >
+                {selected && <Icon name="check" size={16} />}
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="col" style={{ gap: 6 }}>
+      <div className="col" style={{ gap: 8 }}>
         <span className="field-label">{t('settings_theme_palette_label')}</span>
         <div className="theme-preview-row" role="radiogroup" aria-label={t('settings_theme_palette_label')}>
           {APP_THEMES.map((themeOption) => {

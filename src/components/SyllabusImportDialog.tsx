@@ -193,7 +193,7 @@ export function SyllabusImportDialog({
                       aria-label={t('cd_delete')}
                       onClick={() => onRemoveFile(entry.id)}
                     >
-                      <Icon name="block" size={16} />
+                      <Icon name="delete" size={16} />
                     </button>
                   </div>
                 </div>
@@ -408,7 +408,7 @@ export function SyllabusImportDialog({
                                   })
                                 }
                               >
-                                <Icon name="block" size={16} />
+                                <Icon name="delete" size={16} />
                               </button>
                             </div>
                             <QuoteBox quote={comp.quote} />
@@ -499,7 +499,7 @@ export function SyllabusImportDialog({
                                     })
                                   }
                                 >
-                                  <Icon name="block" size={16} />
+                                  <Icon name="delete" size={16} />
                                 </button>
                               </div>
 

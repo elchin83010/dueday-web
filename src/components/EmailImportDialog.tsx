@@ -488,7 +488,7 @@ export function EmailImportDialog({
                               )
                             }
                           >
-                            <Icon name="block" size={16} />
+                            <Icon name="delete" size={16} />
                           </button>
                         </div>
 

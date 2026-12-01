@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n/I18nContext';
 import { Icon } from './Icons';
 
@@ -32,10 +32,67 @@ export function useExpandableCardRegistry() {
 export function useCardOverflow(depsKey: string, isExpanded: boolean) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [hasOverflow, setHasOverflow] = useState(false);
+  const prevExpandedRef = useRef(isExpanded);
+  const lastMeasuredHeightRef = useRef<number | null>(null);
 
   useEffect(() => {
     setHasOverflow(false);
   }, [depsKey]);
+
+  // Smooth 220ms height transition (parity with Android animateContentSize(tween(220)))
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const prevExpanded = prevExpandedRef.current;
+    prevExpandedRef.current = isExpanded;
+
+    if (prevExpanded === isExpanded) {
+      lastMeasuredHeightRef.current = el.getBoundingClientRect().height;
+      return;
+    }
+
+    const startHeight = lastMeasuredHeightRef.current;
+    if (startHeight === null || startHeight <= 0) {
+      lastMeasuredHeightRef.current = el.getBoundingClientRect().height;
+      return;
+    }
+
+    el.style.height = 'auto';
+    const endHeight = el.getBoundingClientRect().height;
+    lastMeasuredHeightRef.current = endHeight;
+
+    if (Math.abs(endHeight - startHeight) < 2) return;
+
+    const prevOverflow = el.style.overflow;
+    el.style.overflow = 'hidden';
+    el.style.height = `${startHeight}px`;
+    el.style.transition = 'none';
+    // Force reflow
+    void el.offsetHeight;
+
+    el.style.transition = 'height 220ms cubic-bezier(0.2, 0, 0, 1)';
+    el.style.height = `${endHeight}px`;
+
+    const cleanup = () => {
+      el.style.height = '';
+      el.style.transition = '';
+      el.style.overflow = prevOverflow;
+      el.removeEventListener('transitionend', onEnd);
+    };
+    const onEnd = (ev: TransitionEvent) => {
+      if (ev.target === el && ev.propertyName === 'height') {
+        cleanup();
+      }
+    };
+    el.addEventListener('transitionend', onEnd);
+    const fallbackTimer = window.setTimeout(cleanup, 260);
+
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      cleanup();
+    };
+  }, [isExpanded]);
 
   useEffect(() => {
     const el = ref.current;
@@ -50,6 +107,7 @@ export function useCardOverflow(depsKey: string, isExpanded: boolean) {
         }
       });
       setHasOverflow(overflowed);
+      lastMeasuredHeightRef.current = el.getBoundingClientRect().height;
     };
 
     const raf = requestAnimationFrame(measure);

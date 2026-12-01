@@ -292,8 +292,7 @@ a {
   background: var(--surface);
   border: 1px solid var(--outline-variant);
   border-radius: 16px;
-  padding: 14px;
-  box-shadow: var(--shadow-sm);
+  padding: 15px;
 }
 
 .card--muted {
@@ -344,12 +343,12 @@ a {
 }
 
 .btn--primary {
-  background: #2854C5;
-  color: #FFFFFF;
+  background: var(--accent);
+  color: var(--accent-on);
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: #1F45AA;
+  background: var(--accent-hover);
 }
 
 .btn--tonal {
@@ -411,12 +410,12 @@ a {
 }
 
 .icon-btn--brand {
-  background: #2854C5;
-  color: #FFFFFF;
+  background: var(--accent);
+  color: var(--accent-on);
 }
 
 .icon-btn--brand:hover:not(:disabled) {
-  background: #1F45AA;
+  background: var(--accent-hover);
 }
 
 /* Chips */
@@ -443,17 +442,23 @@ a {
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  min-height: 36px;
   padding: 6px 12px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--outline);
   background: var(--surface);
   color: var(--on-surface-variant);
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.chip--m3 {
+  min-height: 44px;
+  padding: 8px 14px;
 }
 
 .chip.selected {
@@ -537,9 +542,9 @@ a {
   color: var(--amber);
 }
 
-.badge--success {
-  background: var(--success-bg);
-  color: var(--success);
+.badge--tertiary {
+  background: var(--tertiary-container);
+  color: var(--on-tertiary-container);
 }
 
 /* Inputs & Forms */
@@ -585,6 +590,26 @@ a {
   min-height: 76px;
 }
 
+.input-with-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.input-with-icon__icon {
+  position: absolute;
+  left: 11px;
+  color: var(--on-surface-variant);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.input-with-icon .input {
+  padding-left: 36px;
+}
+
 .field-hint {
   font-size: 12px;
   color: var(--on-surface-variant);
@@ -619,7 +644,7 @@ a {
   max-height: 88dvh;
   background: var(--surface);
   border: 1px solid var(--outline-variant);
-  border-radius: 20px;
+  border-radius: 24px;
   box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
@@ -683,9 +708,9 @@ a {
   z-index: 80;
   width: calc(100% - 32px);
   max-width: 520px;
-  background: #0F172A;
-  color: #F8FAFC;
-  border: 1px solid #334155;
+  background: var(--inverse-surface);
+  color: var(--inverse-on-surface);
+  border: 1px solid var(--outline-variant);
   border-radius: 14px;
   padding: 11px 14px;
   display: flex;
@@ -696,21 +721,11 @@ a {
   font-size: 14px;
 }
 
-[data-theme='dark'] .snackbar {
-  background: #F8FAFC;
-  color: #0F172A;
-  border-color: #CBD5E1;
-}
-
 .snackbar-action {
-  color: #93C5FD;
+  color: var(--inverse-primary);
   font-weight: 700;
   font-size: 13.5px;
   white-space: nowrap;
-}
-
-[data-theme='dark'] .snackbar-action {
-  color: #2854C5;
 }
 
 /* Helpers */
@@ -849,7 +864,7 @@ a {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #2854C5;
+  background: var(--brand-badge, var(--accent));
   color: #FFFFFF;
   display: inline-flex;
   align-items: center;
@@ -980,21 +995,21 @@ a {
 }
 
 .fab--primary {
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   border-radius: 16px;
   background: var(--accent);
   color: var(--accent-on);
 }
 
 .fab--primary:hover {
-  filter: brightness(0.92);
+  background: var(--accent-hover);
 }
 
 .fab--small {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   background: var(--secondary-container);
   color: var(--on-secondary-container);
   border: 1px solid var(--outline-variant);
@@ -1113,7 +1128,7 @@ a {
 .checkbox {
   width: 19px;
   height: 19px;
-  accent-color: #2854C5;
+  accent-color: var(--accent);
   cursor: pointer;
   flex-shrink: 0;
   margin-top: 2px;
@@ -1196,7 +1211,7 @@ a {
 }
 
 .theme-preview-card {
-  flex: 0 0 118px;
+  flex: 0 0 116px;
   display: flex;
   flex-direction: column;
   gap: 6px;

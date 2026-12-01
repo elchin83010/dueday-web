@@ -8,13 +8,20 @@ export interface ThemeColorTokens {
   onPrimaryContainer: string;
   secondaryContainer: string;
   onSecondaryContainer: string;
+  tertiaryContainer: string;
+  onTertiaryContainer: string;
   background: string;
   onBackground: string;
   surface: string;
   onSurface: string;
   surfaceVariant: string;
   surfaceContainer: string;
+  surfaceContainerLow: string;
+  surfaceContainerHigh: string;
   onSurfaceVariant: string;
+  inverseSurface: string;
+  inverseOnSurface: string;
+  inversePrimary: string;
   outline: string;
   outlineVariant: string;
   error: string;
@@ -103,6 +110,15 @@ function buildTokens(input: SchemeInput, darkTheme: boolean): ThemeColorTokens {
   const primaryHover = darkTheme
     ? lerpHex(input.primary, '#FFFFFF', 0.1)
     : lerpHex(input.primary, '#000000', 0.12);
+  const tertiaryContainer = darkTheme
+    ? lerpHex(input.surface, '#A855F7', 0.24)
+    : lerpHex(input.surface, '#7C3AED', 0.13);
+  const onTertiaryContainer = darkTheme ? '#F3E8FF' : '#3B0764';
+  const inverseSurface = darkTheme ? '#EAEAF0' : '#1E2028';
+  const inverseOnSurface = darkTheme ? '#18181B' : '#F4F4F5';
+  const inversePrimary = darkTheme
+    ? lerpHex(input.primary, '#000000', 0.22)
+    : lerpHex(input.primary, '#FFFFFF', 0.45);
 
   return {
     primary: input.primary,
@@ -112,13 +128,20 @@ function buildTokens(input: SchemeInput, darkTheme: boolean): ThemeColorTokens {
     onPrimaryContainer: input.onPrimaryContainer,
     secondaryContainer: input.secondaryContainer,
     onSecondaryContainer: input.onSecondaryContainer,
+    tertiaryContainer,
+    onTertiaryContainer,
     background: input.background,
     onBackground: input.onBackground,
     surface: input.surface,
     onSurface: input.onSurface,
     surfaceVariant: input.surfaceVariant,
     surfaceContainer: input.surfaceContainer,
+    surfaceContainerLow: input.background,
+    surfaceContainerHigh: input.surfaceVariant,
     onSurfaceVariant: input.onSurfaceVariant,
+    inverseSurface,
+    inverseOnSurface,
+    inversePrimary,
     outline: input.outline,
     outlineVariant: input.outlineVariant,
     error: input.error,
@@ -450,16 +473,24 @@ export function applyThemeTokensToRoot(appTheme: AppTheme, isDark: boolean): voi
   style.setProperty('--accent-container', tokens.primaryContainer);
   style.setProperty('--on-accent-container', tokens.onPrimaryContainer);
   style.setProperty('--bg', tokens.background);
+  style.setProperty('--on-background', tokens.onBackground);
   style.setProperty('--surface', tokens.surface);
   style.setProperty('--surface-container', tokens.surfaceContainer);
+  style.setProperty('--surface-container-low', tokens.surfaceContainerLow);
+  style.setProperty('--surface-container-high', tokens.surfaceContainerHigh);
   style.setProperty('--surface-variant', tokens.surfaceVariant);
   style.setProperty('--surface-muted', hexAlpha(tokens.surfaceVariant, isDark ? 0.55 : 0.6));
   style.setProperty('--on-surface', tokens.onSurface);
   style.setProperty('--on-surface-variant', tokens.onSurfaceVariant);
+  style.setProperty('--inverse-surface', tokens.inverseSurface);
+  style.setProperty('--inverse-on-surface', tokens.inverseOnSurface);
+  style.setProperty('--inverse-primary', tokens.inversePrimary);
   style.setProperty('--outline', tokens.outline);
   style.setProperty('--outline-variant', tokens.outlineVariant);
   style.setProperty('--secondary-container', tokens.secondaryContainer);
   style.setProperty('--on-secondary-container', tokens.onSecondaryContainer);
+  style.setProperty('--tertiary-container', tokens.tertiaryContainer);
+  style.setProperty('--on-tertiary-container', tokens.onTertiaryContainer);
   style.setProperty('--priority-high', tokens.priorityHigh);
   style.setProperty('--priority-medium', tokens.priorityMedium);
   style.setProperty('--urgent-bg', tokens.urgentContainer);
@@ -473,13 +504,19 @@ export function applyThemeTokensToRoot(appTheme: AppTheme, isDark: boolean): voi
   style.setProperty('--success', tokens.success);
   style.setProperty('--success-bg', tokens.successContainer);
   style.setProperty('--brand-badge', tokens.brandBadge);
+  style.setProperty('--preview-accent', tokens.previewAccent);
   style.setProperty(
     '--shadow-fab',
     isDark ? '0 6px 18px rgba(0, 0, 0, 0.48)' : `0 6px 16px ${hexAlpha(tokens.primary, 0.32)}`
   );
 
+  updateThemeColorMeta(tokens.surfaceContainer);
+}
+
+export function updateThemeColorMeta(color: string): void {
+  if (typeof document === 'undefined') return;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', tokens.surfaceContainer);
+    metaTheme.setAttribute('content', color);
   }
 }

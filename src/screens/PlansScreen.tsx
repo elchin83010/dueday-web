@@ -337,7 +337,7 @@ function AddEditClassDialog({
               style={{ marginTop: 4 }}
               onClick={onRequestDelete}
             >
-              <Icon name="block" size={18} />
+              <Icon name="delete" size={18} />
               <span>{t('btn_delete')}</span>
             </button>
           )}

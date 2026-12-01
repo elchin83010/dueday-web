@@ -589,7 +589,7 @@ function PersonalPlanCard({
               onDelete();
             }}
           >
-            <Icon name="block" size={18} />
+            <Icon name="delete" size={18} />
           </button>
         </div>
       </div>
@@ -672,7 +672,7 @@ function BrainDumpPreviewDialog({
                     aria-label={t('cd_delete')}
                     onClick={() => removeDraft(draft.localId)}
                   >
-                    <Icon name="block" size={18} />
+                    <Icon name="delete" size={18} />
                   </button>
                 </div>
 

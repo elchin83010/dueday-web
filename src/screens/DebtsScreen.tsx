@@ -419,7 +419,7 @@ function DebtCard({
               onDelete();
             }}
           >
-            <Icon name="block" size={18} />
+            <Icon name="delete" size={18} />
           </button>
         </div>
       </div>
