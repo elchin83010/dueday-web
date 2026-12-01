@@ -22,8 +22,8 @@
 
   --priority-high: #DC2626;
   --priority-medium: #9E5F06;
-  --urgent-bg: #FDEEEF;
-  --urgent-border: rgba(220, 38, 38, 0.45);
+  --urgent-bg: #FEF7E6;
+  --urgent-border: rgba(217, 119, 6, 0.45);
 
   --error: #DC2626;
   --on-error: #FFFFFF;
@@ -65,8 +65,8 @@
 
   --priority-high: #F87171;
   --priority-medium: #E8A23A;
-  --urgent-bg: #3A272B;
-  --urgent-border: rgba(248, 113, 113, 0.55);
+  --urgent-bg: #2D2618;
+  --urgent-border: rgba(245, 158, 11, 0.52);
 
   --error: #F87171;
   --on-error: #450A0A;

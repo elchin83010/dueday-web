@@ -383,7 +383,7 @@ function ActiveDeadlineCard({
   );
   const isUrgent = isOverdue || (diffDays >= 0 && diffDays <= 2);
   const isHigh = isHighPriority(item.priority);
-  const stripeColor = isOverdue || isHigh ? 'var(--priority-high)' : 'var(--priority-medium)';
+  const stripeColor = isOverdue ? 'var(--error)' : isHigh ? 'var(--priority-high)' : 'var(--priority-medium)';
   const priorityLabel = t(isHigh ? 'priority_high' : 'priority_medium');
 
   const { containerRef, hasOverflow } = useCardOverflow(
@@ -467,12 +467,15 @@ function ActiveDeadlineCard({
             {formattedDate}
           </span>
           {remainingText && (
-            <span className={`badge ${isUrgent ? 'badge--danger' : 'badge--secondary'}`}>
-              {diffDays >= 0 && diffDays <= 2 ? '🔥 ' : ''}
+            <span
+              className={`badge ${
+                isOverdue ? 'badge--danger' : isUrgent ? 'badge--amber' : 'badge--secondary'
+              }`}
+            >
               {remainingText}
             </span>
           )}
-          <span className={`badge ${isHigh ? 'badge--danger' : 'badge--secondary'}`}>
+          <span className={`badge ${isHigh ? 'badge--amber' : 'badge--secondary'}`}>
             {priorityLabel}
           </span>
         </div>
@@ -592,7 +595,7 @@ function ArchivedDeadlineCard({
         <div className="deadline-badges">
           <span className="deadline-date text-muted">{formattedDate}</span>
           <span className="badge badge--secondary">{t('deadline_completed_badge')}</span>
-          <span className={`badge ${isHigh ? 'badge--danger' : 'badge--secondary'}`}>
+          <span className={`badge ${isHigh ? 'badge--amber' : 'badge--secondary'}`}>
             {priorityLabel}
           </span>
         </div>

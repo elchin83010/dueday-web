@@ -103,8 +103,10 @@ interface SchemeInput {
 }
 
 function buildTokens(input: SchemeInput, darkTheme: boolean): ThemeColorTokens {
-  const high = darkTheme ? '#F87171' : '#DC2626';
   const warning = darkTheme ? '#FCD34D' : '#92400E';
+  const warmAccent = lerpHex(darkTheme ? '#FBBF24' : '#D97706', input.primary, 0.25);
+  const urgentTint = lerpHex(darkTheme ? '#F59E0B' : '#D97706', input.primary, 0.35);
+  const high = warmAccent;
   const success = darkTheme ? '#4ADE80' : '#166534';
   const medium = input.priorityMediumOverride ?? input.primary;
   const primaryHover = darkTheme
@@ -150,8 +152,8 @@ function buildTokens(input: SchemeInput, darkTheme: boolean): ThemeColorTokens {
     onErrorContainer: input.onErrorContainer,
     priorityHigh: high,
     priorityMedium: medium,
-    urgentBorder: hexAlpha(high, darkTheme ? 0.55 : 0.45),
-    urgentContainer: lerpHex(input.surface, high, darkTheme ? 0.14 : 0.08),
+    urgentBorder: hexAlpha(urgentTint, darkTheme ? 0.52 : 0.45),
+    urgentContainer: lerpHex(input.surface, urgentTint, darkTheme ? 0.13 : 0.08),
     warning,
     warningContainer: lerpHex(input.surface, warning, darkTheme ? 0.18 : 0.1),
     success,

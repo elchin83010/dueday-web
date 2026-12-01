@@ -538,7 +538,7 @@ function PersonalPlanCard({
         />
         <div className="flex-1 col" style={{ gap: 3 }}>
           {isUrgent && !plan.isDone && (
-            <span className="badge badge--danger" style={{ alignSelf: 'flex-start', marginBottom: 2 }}>
+            <span className="badge badge--amber" style={{ alignSelf: 'flex-start', marginBottom: 2 }}>
               {t('plan_urgency_urgent')}
             </span>
           )}
