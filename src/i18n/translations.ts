@@ -595,6 +595,8 @@ const EN = {
   onboarding_check_gemini_error: 'Gemini API: server error while checking key',
   onboarding_check_gmail_connected: 'Gmail (Google Sign-In): read-only session connected',
   onboarding_check_gmail_not_connected: 'Gmail (Google Sign-In): not signed in yet (you can sign in anytime on Deadlines)',
+  settings_about_title: 'About app & developer',
+  settings_about_desc: 'Version {0} • Contacts & privacy',
 } as const;
 
 export type TranslationKey = keyof typeof EN;
@@ -1173,6 +1175,8 @@ const RU: Record<TranslationKey, string> = {
   onboarding_check_gemini_error: 'Gemini API: ошибка сервера при проверке ключа',
   onboarding_check_gmail_connected: 'Gmail (вход через Google): сессия только на чтение подключена',
   onboarding_check_gmail_not_connected: 'Gmail (вход через Google): вход ещё не выполнен (можно войти в любой момент на вкладке «Дедлайны»)',
+  settings_about_title: 'О приложении и разработчике',
+  settings_about_desc: 'Версия {0} • Контакты и приватность',
 };
 
 const TR: Record<TranslationKey, string> = {
@@ -1758,6 +1762,8 @@ const TR: Record<TranslationKey, string> = {
   onboarding_check_gmail_connected: 'Gmail (Google ile giriş): salt okunur oturum bağlı',
   onboarding_check_gmail_not_connected:
     'Gmail (Google ile giriş): henüz giriş yapılmadı (Son teslimler sekmesinden istediğiniz zaman bağlanabilirsiniz)',
+  settings_about_title: 'Uygulama ve geliştirici hakkında',
+  settings_about_desc: 'Sürüm {0} • İletişim ve gizlilik',
 };
 
 export const DICTIONARIES: Record<AppLanguage, Record<TranslationKey, string>> = {

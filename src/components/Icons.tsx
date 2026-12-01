@@ -112,14 +112,14 @@ export function Icon({ name, size = 20, style, ...rest }: IconProps) {
   );
 }
 
-export function DueDayLogo({ size = 48 }: { size?: number }) {
+export function DueDayLogo({ size = 48, radius }: { size?: number; radius?: number }) {
   return (
     <svg
       viewBox="0 0 108 108"
       width={size}
       height={size}
       aria-label="DueDay"
-      style={{ borderRadius: Math.round(size * 0.24), display: 'block', flexShrink: 0 }}
+      style={{ borderRadius: radius ?? Math.round(size * 0.24), display: 'block', flexShrink: 0 }}
     >
       <rect width="108" height="108" fill="var(--brand-badge, #2854C5)" />
       <path

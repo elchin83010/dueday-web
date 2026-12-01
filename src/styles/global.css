@@ -692,6 +692,10 @@ a {
   min-height: 76px;
 }
 
+.textarea--masked {
+  -webkit-text-security: disc;
+}
+
 .input-with-icon {
   position: relative;
   display: flex;
@@ -1917,6 +1921,9 @@ a {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
   padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
   gap: 14px;
 }
@@ -1929,12 +1936,12 @@ a {
 
 .onboarding-progress {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
 }
 
 .onboarding-progress-bar {
-  height: 4px;
+  height: 6px;
   border-radius: 999px;
   background: var(--outline-variant);
   transition: background-color 0.2s ease;
@@ -1942,6 +1949,18 @@ a {
 
 .onboarding-progress-bar.active {
   background: var(--accent);
+}
+
+.settings-nav-card {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-nav-card:hover {
+  border-color: var(--outline);
 }
 
 .onboarding-body {

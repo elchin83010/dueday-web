@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icons';
+import { MaskedKeysTextarea } from '../components/MaskedKeysTextarea';
 import { ThemePicker } from '../components/ThemePicker';
 import { dbApi } from '../db/database';
 import { useI18n } from '../i18n/I18nContext';
@@ -179,16 +180,20 @@ export function SettingsScreen({
           {t('settings_language_desc')}
         </p>
         <div className="chip-row" style={{ marginTop: 2 }}>
-          {languageOptions.map((opt) => (
-            <button
-              key={opt.code}
-              type="button"
-              className={`chip ${language === opt.code ? 'selected' : ''}`}
-              onClick={() => setLanguage(opt.code)}
-            >
-              {opt.label}
-            </button>
-          ))}
+          {languageOptions.map((opt) => {
+            const selected = language === opt.code;
+            return (
+              <button
+                key={opt.code}
+                type="button"
+                className={`chip chip--m3 ${selected ? 'selected' : ''}`}
+                onClick={() => setLanguage(opt.code)}
+              >
+                {selected && <Icon name="check" size={14} />}
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -228,28 +233,15 @@ export function SettingsScreen({
               {t(keysVisible ? 'btn_hide' : 'btn_show')}
             </button>
           </div>
-          {keysVisible ? (
-            <textarea
-              id="gemini-keys-input"
-              className="textarea"
-              value={geminiKeys}
-              onChange={(e) => setGeminiKeys(e.target.value)}
-              placeholder={t('placeholder_gemini_keys')}
-              rows={3}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          ) : (
-            <input
-              id="gemini-keys-input"
-              type="password"
-              className="input"
-              value={geminiKeys}
-              onChange={(e) => setGeminiKeys(e.target.value)}
-              placeholder={t('placeholder_gemini_keys')}
-              autoComplete="off"
-            />
-          )}
+          <MaskedKeysTextarea
+            id="gemini-keys-input"
+            value={geminiKeys}
+            visible={keysVisible}
+            placeholder={t('placeholder_gemini_keys')}
+            rows={3}
+            onChange={setGeminiKeys}
+            onRequestReveal={() => setKeysVisible(true)}
+          />
           <span className="field-hint">{t('support_gemini_keys')}</span>
         </div>
 
@@ -358,23 +350,26 @@ export function SettingsScreen({
         </button>
       </section>
 
-      {/* About developer (moved from TopBar into Settings) */}
-      <section className="card col" style={{ gap: 10 }}>
-        <div className="row" style={{ gap: 8 }}>
-          <Icon name="developer" size={20} style={{ color: 'var(--accent)' }} />
-          <h2 className="settings-card-title">{t('screen_about')}</h2>
+      {/* About app & developer (Android-style clickable row card) */}
+      <button
+        type="button"
+        className="card card--interactive settings-nav-card"
+        onClick={onOpenAbout}
+      >
+        <Icon name="developer" size={22} style={{ color: 'var(--accent)' }} />
+        <div className="col flex-1" style={{ gap: 2 }}>
+          <strong style={{ fontSize: 15, color: 'var(--on-surface)' }}>
+            {t('settings_about_title')}
+          </strong>
+          <span className="text-xs text-muted">{t('settings_about_desc', '1.0.0')}</span>
         </div>
-        <p className="text-xs text-muted" style={{ margin: 0 }}>
-          {t('about_made_by')} · {t('about_description')}
-        </p>
-        <button
-          type="button"
-          className="btn btn--outlined btn--full"
-          onClick={onOpenAbout}
+        <span
+          aria-hidden="true"
+          style={{ fontSize: 18, color: 'var(--on-surface-variant)', fontWeight: 600 }}
         >
-          {t('btn_open_about')}
-        </button>
-      </section>
+          →
+        </span>
+      </button>
 
       {/* Import confirmation dialog */}
       {pendingImport && (

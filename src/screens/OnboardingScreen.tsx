@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { DueDayLogo, Icon, type IconName } from '../components/Icons';
+import { MaskedKeysTextarea } from '../components/MaskedKeysTextarea';
 import { useI18n } from '../i18n/I18nContext';
 import type { AppLanguage } from '../types/models';
 import {
@@ -102,21 +103,21 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
   const formatGeminiCheckMessage = (res: GeminiConnectionCheckResult): string => {
     switch (res.reason) {
       case 'SKIPPED':
-        return t('onboarding_check_gemini_skipped');
+        return `— ${t('onboarding_check_gemini_skipped')}`;
       case 'OK_SINGLE':
-        return t('onboarding_check_gemini_ok_single');
+        return `✓ ${t('onboarding_check_gemini_ok_single')}`;
       case 'OK_MULTI':
-        return t('onboarding_check_gemini_ok_multi', res.validCount, res.totalCount);
+        return `✓ ${t('onboarding_check_gemini_ok_multi', res.validCount, res.totalCount)}`;
       case 'PARTIAL':
-        return t('onboarding_check_gemini_partial', res.validCount, res.totalCount);
+        return `! ${t('onboarding_check_gemini_partial', res.validCount, res.totalCount)}`;
       case 'INVALID':
-        return t('onboarding_check_gemini_invalid');
+        return `✕ ${t('onboarding_check_gemini_invalid')}`;
       case 'QUOTA':
-        return t('onboarding_check_gemini_quota');
+        return `! ${t('onboarding_check_gemini_quota')}`;
       case 'NO_NETWORK':
-        return t('onboarding_check_gemini_no_network');
+        return `✕ ${t('onboarding_check_gemini_no_network')}`;
       default:
-        return t('onboarding_check_gemini_error');
+        return `✕ ${t('onboarding_check_gemini_error')}`;
     }
   };
 
@@ -150,21 +151,25 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
       <div className="onboarding-body">
         {step === 0 && (
           <div className="col" style={{ gap: 14 }}>
-            <div className="row-between" style={{ gap: 8 }}>
-              <span className="text-xs text-muted" style={{ fontWeight: 600 }}>
+            <div className="card col" style={{ gap: 8, padding: 12 }}>
+              <span className="text-xs" style={{ fontWeight: 700, color: 'var(--accent)' }}>
                 {t('onboarding_language_label')}
               </span>
               <div className="chip-row">
-                {languageOptions.map((opt) => (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    className={`chip ${language === opt.code ? 'selected' : ''}`}
-                    onClick={() => setLanguage(opt.code)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+                {languageOptions.map((opt) => {
+                  const selected = language === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      className={`chip chip--m3 ${selected ? 'selected' : ''}`}
+                      onClick={() => setLanguage(opt.code)}
+                    >
+                      {selected && <Icon name="check" size={14} />}
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -193,7 +198,7 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
                 desc={t('onboarding_feat_debts_desc')}
               />
               <FeatureCard
-                icon="mail"
+                icon="dataset"
                 title={t('onboarding_feat_ai_title')}
                 desc={t('onboarding_feat_ai_desc')}
               />
@@ -234,11 +239,19 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
                 <Icon name="link" size={18} />
                 <span>{t('btn_open_gemini_studio')}</span>
               </a>
+              <span
+                className="text-xs text-muted"
+                style={{ wordBreak: 'break-all', textAlign: 'center' }}
+              >
+                {GEMINI_STUDIO_URL}
+              </span>
             </div>
 
-            <p className="text-xs text-muted" style={{ margin: 0 }}>
-              {t('onboarding_step2_note')}
-            </p>
+            <div className="card" style={{ padding: 12, background: 'var(--surface-variant)' }}>
+              <p className="text-xs text-muted" style={{ margin: 0 }}>
+                {t('onboarding_step2_note')}
+              </p>
+            </div>
           </div>
         )}
 
@@ -360,34 +373,18 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
                     {t(keysVisible ? 'btn_hide' : 'btn_show')}
                   </button>
                 </div>
-                {keysVisible ? (
-                  <textarea
-                    id="onboarding-gemini-key"
-                    className="textarea"
-                    value={geminiKeys}
-                    onChange={(e) => {
-                      setGeminiKeys(e.target.value);
-                      setHasTested(false);
-                    }}
-                    placeholder={t('placeholder_gemini_keys')}
-                    rows={3}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                ) : (
-                  <input
-                    id="onboarding-gemini-key"
-                    type="password"
-                    className="input"
-                    value={geminiKeys}
-                    onChange={(e) => {
-                      setGeminiKeys(e.target.value);
-                      setHasTested(false);
-                    }}
-                    placeholder={t('placeholder_gemini_keys')}
-                    autoComplete="off"
-                  />
-                )}
+                <MaskedKeysTextarea
+                  id="onboarding-gemini-key"
+                  value={geminiKeys}
+                  visible={keysVisible}
+                  placeholder={t('placeholder_gemini_keys')}
+                  rows={3}
+                  onChange={(val) => {
+                    setGeminiKeys(val);
+                    setHasTested(false);
+                  }}
+                  onRequestReveal={() => setKeysVisible(true)}
+                />
               </div>
 
               <p className="text-xs text-muted" style={{ margin: 0 }}>
@@ -424,7 +421,7 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
                       className={`status-banner ${
                         geminiCheck.overall === 'CONNECTED'
                           ? 'status-banner--success'
-                          : geminiCheck.overall === 'PARTIAL'
+                          : geminiCheck.overall === 'PARTIAL' || geminiCheck.reason === 'QUOTA'
                             ? 'status-banner--amber'
                             : geminiCheck.overall === 'FAILED'
                               ? 'status-banner--error'
@@ -438,11 +435,9 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
                         gmailConnected ? 'status-banner--success' : ''
                       }`}
                     >
-                      {t(
-                        gmailConnected
-                          ? 'onboarding_check_gmail_connected'
-                          : 'onboarding_check_gmail_not_connected'
-                      )}
+                      {gmailConnected
+                        ? `✓ ${t('onboarding_check_gmail_connected')}`
+                        : `— ${t('onboarding_check_gmail_not_connected')}`}
                     </div>
                   </>
                 )}
@@ -454,7 +449,7 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
 
       {/* Footer navigation */}
       <div className="onboarding-footer">
-        {step > 0 ? (
+        {step > 0 && (
           <button
             type="button"
             className="btn btn--outlined"
@@ -463,17 +458,13 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
           >
             {t('btn_back_step')}
           </button>
-        ) : (
-          <button type="button" className="btn btn--text" style={{ flex: 1 }} onClick={finishSkip}>
-            {t('btn_skip')}
-          </button>
         )}
 
         {step < TOTAL_STEPS - 1 ? (
           <button
             type="button"
             className="btn btn--primary"
-            style={{ flex: 1.4 }}
+            style={{ flex: 1 }}
             onClick={() => setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1))}
           >
             {t('btn_next_step')}
@@ -482,7 +473,7 @@ export function OnboardingScreen({ onClose }: OnboardingScreenProps) {
           <button
             type="button"
             className="btn btn--primary"
-            style={{ flex: 1.4 }}
+            style={{ flex: 1 }}
             onClick={finishSave}
           >
             {t(hasChangesOrKey ? 'btn_save_and_start' : 'btn_finish_onboarding')}
